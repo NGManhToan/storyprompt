@@ -197,6 +197,11 @@ export function useFlow(project: string) {
       jobId ? act(() => call(`/api/flow/jobs/${jobId}/scenes/${encodeURIComponent(sceneId)}/regen`, { method: "POST", body: JSON.stringify({ prompt, references }) }).then(() => fetchJob(jobId))) : undefined,
     skip: (sceneId: string) => (jobId ? act(() => call(`/api/flow/jobs/${jobId}/scenes/${encodeURIComponent(sceneId)}/skip`, { method: "POST", body: "{}" }).then(() => fetchJob(jobId))) : undefined),
     forget: () => remember(""),
+    /** Theo dõi một job ảnh có sẵn (vd. job do trợ lý AI tạo). */
+    attach: (id: string) => {
+      remember(id);
+      void fetchJob(id);
+    },
     sceneImages: (sceneId: string) => job?.scenes.find((scene) => scene.sceneId === sceneId) ?? null,
   };
 }

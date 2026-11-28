@@ -628,6 +628,59 @@ export function useStudio() {
     return stored;
   }
 
+  /**
+   * Trợ lý AI: ghi nhiều cảnh một lần (sau khi bạn bấm Áp dụng). Kiểm lại bằng validator như khi sửa tay,
+   * cảnh còn cảnh báo vẫn lưu nhưng ở trạng thái "edited".
+   */
+  async function applyEdits(edits: { sceneId: string; prompt: string; visibleCast?: string[] }[]) {
+    if (!edits.length) return false;
+    let updated = results;
+    for (const edit of edits) {
+      const scene = scenes.find((item) => item.sceneId === edit.sceneId);
+      const current = updated.find((item) => item.sceneId === edit.sceneId);
+      if (!scene || !current) continue;
+      const visibleCast = edit.visibleCast ?? current.visibleCast;
+      const index = scenes.findIndex((item) => item.sceneId === edit.sceneId);
+      const neighbors = [scenes[index - 1], scenes[index + 1]].filter((item): item is Scene => Boolean(item));
+      const keys = new Map<string, string>();
+      for (const row of updated) {
+        if (row.sceneId === edit.sceneId || !row.prompt) continue;
+        const key = visualKey(row.environment, row.prompt);
+        if (key) keys.set(key, row.sceneId);
+      }
+      const verdict = validateDraft(
+        { scene_id: edit.sceneId, title: current.title, environment: current.environment, prompt: edit.prompt, visible_cast: visibleCast, source_anchor: current.sourceAnchor || pickAnchor(scene.source) },
+        { sceneId: edit.sceneId, title: current.title, source: scene.source, likelyPresent: inferPresence(scene.source, knownNames).present, neighbors: neighbors.map((item) => ({ sceneId: item.sceneId, title: item.title, source: item.source })) },
+        knownNames,
+        neighbors
+          .map((item) => updated.find((row) => row.sceneId === item.sceneId))
+          .filter((row): row is SceneResult => Boolean(row?.prompt))
+          .map((row) => ({ sceneId: row.sceneId, prompt: row.prompt })),
+        keys,
+      );
+      const next: SceneResult = { ...current, prompt: edit.prompt, visibleCast, status: edit.prompt.trim() ? (verdict.ok ? "accepted" : "edited") : "pending", rejections: verdict.rejections };
+      updated = updated.map((row) => (row.sceneId === edit.sceneId ? next : row));
+    }
+    setResults(updated);
+    const stored = await saveCheckpoint({ id: project, fileName, savedAt: Date.now(), scenes, knownNames, bible: bible ?? undefined, results: updated, logs, report: report ?? undefined });
+    setToast(stored ? `Đã áp dụng ${edits.length} cảnh` : "Không lưu được bản nháp");
+    return stored;
+  }
+
+  /** Body tạo job prompt ở server (giống nút Chạy), dùng cho lệnh "chạy hết" của trợ lý. */
+  function jobSpec() {
+    return {
+      fileName,
+      mode: "live" as const,
+      scenes,
+      knownNames,
+      masterScript: masterScript || undefined,
+      settings: jobSettings(),
+      keys: jobKeys(),
+      prior: results.filter((row) => (row.status === "accepted" || row.status === "edited") && row.prompt),
+    };
+  }
+
   function flowOptions(): FlowOptions {
     return { prefix: settings.prefix, footer: settings.footer, roster: knownNames, aspectRatio: settings.aspectRatio, arSuffix: settings.arSuffix };
   }
@@ -716,6 +769,10 @@ export function useStudio() {
     run,
     stop,
     saveEdit,
+    applyEdits,
+    jobSpec,
+    jobKeys,
+    jobSettings,
     copyAll,
     download,
     project,

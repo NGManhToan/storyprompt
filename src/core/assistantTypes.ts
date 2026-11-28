@@ -1,0 +1,45 @@
+import type { QaIssue, QaReport } from "./qa.js";
+
+/** Kiểu dữ liệu chung giữa server trợ lý AI và giao diện. */
+
+export type ChatTurn = { role: "user" | "assistant"; text: string };
+
+export type AssistantSnapshot = {
+  fileName: string;
+  scenes: { sceneId: string; title: string; source: string }[];
+  results: { sceneId: string; status: string; title: string; environment: string; prompt: string; visibleCast: string[]; sourceAnchor: string }[];
+  knownNames: string[];
+  /** Ảnh nhân vật đang có trên máy (flow-cache/refs). */
+  refs: string[];
+  flow?: { quotaLeft?: number; jobId?: string; jobStatus?: string; pending?: number };
+};
+
+export type EditItem = {
+  sceneId: string;
+  before: string;
+  after: string;
+  castBefore: string[];
+  castAfter: string[];
+  issues: QaIssue[];
+};
+
+export type EditProposal = { kind: "edits"; id: string; summary: string; edits: EditItem[]; dropped: string[] };
+export type RunProposal = {
+  kind: "fullRun";
+  id: string;
+  characters: string[];
+  totalScenes: number;
+  withPrompt: number;
+  needPrompts: number;
+  /** Số ảnh Flow sẽ tạo (mỗi cảnh có prompt 1 ảnh). */
+  imageCount: number;
+  missingRefs: string[];
+  quotaLeft?: number;
+  note: string;
+};
+export type RedoProposal = { kind: "redo"; id: string; sceneId: string; before: string; after: string; visibleCast: string[]; instruction: string; issues: QaIssue[] };
+export type QaProposal = { kind: "qa"; id: string; report: QaReport; from?: string; to?: string };
+export type Proposal = EditProposal | RunProposal | RedoProposal | QaProposal;
+
+export type AssistantStats = { calls: number; ms: number; inputTokens: number; outputTokens: number; model: string; tools: string[] };
+export type AssistantReply = { reply: string; proposals: Proposal[]; stats: AssistantStats };

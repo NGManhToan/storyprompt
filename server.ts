@@ -13,6 +13,10 @@ import { PlaywrightFlowDriver } from "./src/server/flow/driver.js";
 import { FlowImageManager } from "./src/server/flow/imageJobs.js";
 import { listenHost, readPublicLinkFile } from "./src/server/publicLink.js";
 
+import { MockFlowDriver } from "./src/server/flow/mockDriver.js";
+import { handleAssistantApi, isAssistantPath } from "./src/server/assistant/api.js";
+import { AssistantRuns, handleAssistantRuns, isAssistantRunPath } from "./src/server/assistant/runs.js";
+
 const root = fileURLToPath(new URL(".", import.meta.url));
 loadEnvFiles(root);
 const dist = join(root, "dist");
@@ -21,7 +25,9 @@ if (process.argv.includes("--production")) process.env.NODE_ENV = "production";
 const production = process.env.NODE_ENV === "production";
 // Kết quả chạy nền lưu ở thư mục jobs/ (gitignored). Đổi chỗ bằng STORYPROMPT_JOBS_DIR.
 const jobsDir = process.env.STORYPROMPT_JOBS_DIR || join(root, "jobs");
-const jobs = new JobManager({ dir: jobsDir, usage: fileUsage(join(jobsDir, "usage.json")) });
+// Bộ đếm hạn mức ngày dùng chung cho job chạy nền và trợ lý AI (cùng tệp usage.json).
+const usage = fileUsage(join(jobsDir, "usage.json"));
+const jobs = new JobManager({ dir: jobsDir, usage });
 // Job bị ngắt vì server khởi động lại và chỉ dùng khóa .env thì tự chạy tiếp.
 for (const id of jobs.interruptedServerJobs()) {
   const resumed = jobs.resume(id, []);
@@ -29,8 +35,12 @@ for (const id of jobs.interruptedServerJobs()) {
 }
 // Nút "Tạo ảnh": Chrome hồ sơ riêng .flow-profile/ (đăng nhập Google do bạn tự làm) + ảnh tạm ở flow-cache/ (cả hai gitignored).
 const flowBrowser = new FlowBrowser({ profileDir: process.env.STORYPROMPT_FLOW_PROFILE || join(root, ".flow-profile"), port: Number(process.env.STORYPROMPT_FLOW_CDP_PORT) || 9333, hiddenMode: hiddenModeFromEnv() });
-const flowDriver = new PlaywrightFlowDriver(flowBrowser);
-const flowImages = new FlowImageManager({ dir: process.env.STORYPROMPT_FLOW_CACHE || join(root, "flow-cache"), driver: flowDriver });
+// STORYPROMPT_FLOW_MOCK=1: Flow giả để test (không mở Chrome, không gửi gì lên Google, không nghỉ giữa ảnh).
+const flowMock = process.env.STORYPROMPT_FLOW_MOCK === "1";
+const flowDriver = flowMock ? new MockFlowDriver() : new PlaywrightFlowDriver(flowBrowser);
+const flowImages = new FlowImageManager({ dir: process.env.STORYPROMPT_FLOW_CACHE || join(root, "flow-cache"), driver: flowDriver, ...(flowMock ? { sleep: async () => {} } : {}) });
+if (flowMock) console.log("[flow] chế độ giả (STORYPROMPT_FLOW_MOCK=1): không gửi gì lên Google Flow");
+const assistantRuns = new AssistantRuns(jobs, flowImages, { forceMockPrompts: process.env.STORYPROMPT_ASSISTANT_MOCK === "1" });
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
     jobs.flush();
@@ -114,20 +124,20 @@ const server = createServer(async (req, res) => {
         res.end(JSON.stringify({ error: "Tạo ảnh Flow chỉ dùng được trên chính máy chạy server." }));
         return;
       }
-      const body = req.method === "GET" || req.method === "HEAD" || req.method === "DELETE" ? undefined : await readBody(req, url.startsWith("/api/flow/refs/") ? 21_000_000 : 4_000_000);
+      const body = req.method === "GET" || req.method === "HEAD" || req.method === "DELETE" ? undefined : await readBody(req, url.startsWith("/api/flow/refs/") ? 21_000_000 : isAssistantRunPath(url.split("?")[0]) ? 12_000_000 : 4_000_000);
       const headers = new Headers();
       for (const [key, value] of Object.entries(req.headers)) {
         if (typeof value === "string") headers.set(key, value);
         else if (Array.isArray(value)) headers.set(key, value.join(", "));
       }
       const request = new Request(`http://${req.headers.host ?? "localhost"}${url}`, { method: req.method, headers, body: body ? new Uint8Array(body) : undefined });
-      const response = await handleFlowApi(request, flowImages, flowDriver);
+      const response = isAssistantRunPath(url.split("?")[0]) ? await handleAssistantRuns(request, assistantRuns) : await handleFlowApi(request, flowImages, flowDriver);
       send(res, response);
       res.end(Buffer.from(await response.arrayBuffer()));
       return;
     }
     if (url.startsWith("/api")) {
-      const body = req.method === "GET" || req.method === "HEAD" || req.method === "DELETE" ? undefined : await readBody(req, isJobsPath(url.split("?")[0]) ? 12_000_000 : 2_000_000);
+      const body = req.method === "GET" || req.method === "HEAD" || req.method === "DELETE" ? undefined : await readBody(req, isJobsPath(url.split("?")[0]) ? 12_000_000 : isAssistantPath(url.split("?")[0]) ? 6_000_000 : 2_000_000);
       const headers = new Headers();
       for (const [key, value] of Object.entries(req.headers)) {
         if (typeof value === "string") headers.set(key, value);
@@ -138,7 +148,8 @@ const server = createServer(async (req, res) => {
         headers,
         body: body ? new Uint8Array(body) : undefined,
       });
-      const response = isJobsPath(url.split("?")[0]) ? await handleJobsApi(request, jobs) : await handleApi(request);
+      const path = url.split("?")[0];
+      const response = isJobsPath(path) ? await handleJobsApi(request, jobs) : isAssistantPath(path) ? await handleAssistantApi(request, { env: process.env, usage }) : await handleApi(request);
       send(res, response);
       res.end(Buffer.from(await response.arrayBuffer()));
       return;

@@ -33,6 +33,7 @@ import type { SceneResult } from "../core/types.js";
 import { composeFlowPrompt, FLOW_STYLE_FOOTER, referencesFor } from "../core/flow.js";
 import { flowScenes } from "../core/export.js";
 import { FlowPanel } from "./FlowPanel.js";
+import { AssistantPanel } from "./AssistantPanel.js";
 import { imageUrl, useFlow, type FlowHook } from "./useFlow.js";
 import { formatElapsed } from "./useStudio.js";
 import { KeyManager } from "./KeyManager.js";
@@ -97,6 +98,7 @@ export function App() {
   const [confirmClear, setConfirmClear] = useState(false);
   const flow = useFlow(studio.project);
   const [flowOpen, setFlowOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
   useEffect(() => {
     document.body.classList.toggle("dark", studio.theme === "dark");
@@ -277,6 +279,9 @@ export function App() {
               </div>
             ) : null}
           </div>
+          <button type="button" title="Ra lệnh cho AI: sửa hàng loạt, rà lỗi, chạy hết" disabled={!studio.scenes.length} onClick={() => setAssistantOpen(true)} data-testid="assistant-open">
+            <Sparkles size={14} /> Trợ lý AI
+          </button>
           <button type="button" title="Tạo ảnh bằng Google Flow (chạy nền)" disabled={!usable && !flow.summary} onClick={() => setFlowOpen(true)} data-testid="flow-open">
             <ImageIcon size={14} /> {flow.summary && flow.running ? `Ảnh ${flow.summary.done}/${flow.summary.total}` : "Tạo ảnh"}
           </button>
@@ -405,6 +410,7 @@ export function App() {
       <input ref={imageRef} type="file" accept="image/*" multiple onChange={(event) => { if (event.target.files && selected) void addImages(selected.sceneId, [...event.target.files]); event.target.value = ""; }} />
       <div id="toast" role="status" style={{ display: notice || studio.toast || studio.error ? "block" : "none" }}>{studio.error || notice || studio.toast}</div>
       {studio.historyOpen ? <HistoryDialog studio={studio} /> : null}
+      {assistantOpen ? <AssistantPanel studio={studio} flow={flow} flowInputs={flowInputs} onClose={() => setAssistantOpen(false)} /> : null}
       {flowOpen ? <FlowPanel flow={flow} scenes={flowInputs} names={studio.knownNames} label={studio.fileName || "StoryPrompt"} onClose={() => setFlowOpen(false)} /> : null}
       {reportOpen ? <ReportDialog studio={studio} counts={counts} onClose={() => setReportOpen(false)} /> : null}
       {studio.settingsOpen ? <SettingsDrawer studio={studio} onClose={() => studio.setSettingsOpen(false)} /> : null}

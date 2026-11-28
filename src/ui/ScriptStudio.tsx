@@ -392,7 +392,8 @@ export function ScriptStudio({ studio, launch, onClose }: { studio: Studio; laun
   return (
     <div className="script-studio" role="dialog" aria-label="Xưởng Kịch bản" data-testid="script-studio">
       <header className="ss-head">
-        <b>Kịch bản</b>
+        <b title="Viết câu chuyện mới bằng AI, sau đó chuyển thành cảnh">Viết kịch bản AI</b>
+        <small className="ss-sub" data-testid="script-sub">Viết câu chuyện mới bằng AI, sau đó chuyển thành cảnh</small>
         <select value={current.id} onChange={(event) => setCurrentId(event.target.value)} aria-label="Chọn kịch bản">
           {projects.map((item) => <option key={item.id} value={item.id}>{item.title || "(chưa đặt tên)"} · {item.wordCount.toLocaleString("vi-VN")} từ</option>)}
         </select>

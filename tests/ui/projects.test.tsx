@@ -1,0 +1,107 @@
+// @vitest-environment jsdom
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { startBackend, type Backend } from "./backend.js";
+import { openSample, promptBox, runMock, sceneRows } from "./helpers.js";
+
+let backend: Backend;
+beforeEach(() => {
+  backend = startBackend();
+});
+afterEach(() => backend.dispose());
+
+const switcher = () => screen.getByTestId("project-switcher");
+const projectMenu = () => screen.getByRole("menu", { name: "Dự án" });
+
+describe("Nhiều dự án", () => {
+  it("nhập SRT tự tạo dự án; tạo dự án thứ hai trống; chuyển qua lại không mất cảnh; đổi tên, nhân bản, xoá", async () => {
+    const { user } = await openSample();
+    await waitFor(() => expect(backend.projects.list()).toHaveLength(1));
+    const first = backend.projects.list()[0];
+    expect(first).toMatchObject({ name: "nha-ben-song-20", fileName: "nha-ben-song-20.srt", hasSource: true });
+    await waitFor(() => expect(switcher().textContent).toContain("nha-ben-song-20"));
+
+    // Dự án thứ hai: trống, hiện ô nhập file.
+    await user.click(switcher());
+    await user.click(within(projectMenu()).getByTestId("project-new"));
+    await user.type(within(projectMenu()).getByLabelText("Tên dự án mới"), "Tập 2{Enter}");
+    await waitFor(() => expect(switcher().textContent).toContain("Tập 2"));
+    await waitFor(() => expect(sceneRows()).toHaveLength(0));
+    expect(screen.getByRole("button", { name: /Thử với file mẫu/ })).toBeTruthy();
+    expect(screen.getByTestId("dz-script").textContent).toContain("Chưa có SRT");
+    expect(backend.projects.list().map((item) => item.name)).toContain("Tập 2");
+
+    // Quay lại dự án 1: cảnh nạp lại từ SRT lưu ở server.
+    await user.click(switcher());
+    await user.click(within(projectMenu()).getByRole("menuitem", { name: /nha-ben-song-20/ }));
+    await waitFor(() => expect(sceneRows()).toHaveLength(20), { timeout: 10_000 });
+    expect(switcher().textContent).toContain("nha-ben-song-20");
+
+    // Đổi tên.
+    await user.click(switcher());
+    await user.click(within(projectMenu()).getByRole("menuitem", { name: "Đổi tên dự án" }));
+    const input = within(projectMenu()).getByLabelText("Tên dự án");
+    await user.clear(input);
+    await user.type(input, "Bến sông{Enter}");
+    await waitFor(() => expect(switcher().textContent).toContain("Bến sông"));
+
+    // Nhân bản → 3 dự án.
+    await user.click(switcher());
+    await user.click(within(projectMenu()).getByRole("menuitem", { name: "Nhân bản dự án" }));
+    await waitFor(() => expect(backend.projects.list()).toHaveLength(3));
+    expect(backend.projects.list().some((item) => item.name === "Bến sông (bản sao)")).toBe(true);
+
+    // Xoá dự án đang mở (cần xác nhận) → trống.
+    await user.click(switcher());
+    await user.click(within(projectMenu()).getByRole("menuitem", { name: "Xoá dự án" }));
+    await user.click(within(projectMenu()).getByRole("button", { name: "Xoá" }));
+    await waitFor(() => expect(backend.projects.list()).toHaveLength(2));
+    await waitFor(() => expect(sceneRows()).toHaveLength(0));
+  });
+});
+
+describe("Nhân vật của dự án", () => {
+  it("thêm nhân vật có ghi chú, cảnh báo thiếu ảnh tham chiếu, tải ảnh, đổi tên đổi luôn @tag trong prompt, xoá", async () => {
+    const { user } = await openSample();
+    await runMock(user);
+    await waitFor(() => expect(backend.projects.list()).toHaveLength(1));
+    await user.click(screen.getByTestId("characters-open"));
+    const panel = screen.getByTestId("characters-panel");
+    const before = within(panel).getAllByTestId("character-row").length;
+
+    await user.type(within(panel).getByLabelText("Tên nhân vật mới"), "@Mia");
+    await user.type(within(panel).getByLabelText("Vai trò nhân vật mới"), "em gái");
+    await user.click(within(panel).getByRole("button", { name: /Thêm/ }));
+    await waitFor(() => expect(within(panel).getAllByTestId("character-row")).toHaveLength(before + 1));
+    expect(within(panel).getByLabelText("Tên nhân vật Mia")).toBeTruthy();
+    expect(screen.getByTestId("characters-open").textContent).toContain(String(before + 1));
+    // Chưa có ảnh: cảnh báo.
+    const miaRow = () => within(panel).getByLabelText("Tên nhân vật Mia").closest("li")!;
+    expect(within(miaRow()).getByTestId("character-noref").textContent).toContain("Chưa có ảnh tham chiếu");
+    await waitFor(() => expect(backend.projects.list()[0].characters.find((item) => item.name === "Mia")?.note).toBe("em gái"), { timeout: 3000 });
+
+    // Tải ảnh tham chiếu → hết cảnh báo cho Mia.
+    const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])], "mia.png", { type: "image/png" });
+    await user.upload(within(miaRow()).getByLabelText("Chọn ảnh Mia"), png);
+    await waitFor(() => expect(within(miaRow()).queryByTestId("character-noref")).toBeNull());
+    expect(miaRow().querySelector("img")?.getAttribute("src")).toContain("/api/flow/refs/Mia");
+
+    // Prompt có @Mia → đổi tên Mia → Mila đổi luôn trong prompt.
+    await user.click(screen.getByTestId("characters-open").closest("body")!.querySelector<HTMLButtonElement>(".chars-panel [aria-label='Đóng']")!);
+    await user.click(document.querySelector<HTMLButtonElement>('nav.steps button[data-s="2"]')!);
+    fireEvent.change(promptBox()!, { target: { value: "@Mia waves at the window." } });
+    await waitFor(() => expect(document.querySelector(".saved")?.textContent ?? "").toContain("Đã lưu"), { timeout: 8000 });
+    await user.click(screen.getByTestId("characters-open"));
+    const panel2 = screen.getByTestId("characters-panel");
+    const name = within(panel2).getByLabelText("Tên nhân vật Mia");
+    await user.clear(name);
+    await user.type(name, "Mila{Enter}");
+    await waitFor(() => expect(within(panel2).getByLabelText("Tên nhân vật Mila")).toBeTruthy());
+    expect(promptBox()!.value).toBe("@Mila waves at the window.");
+
+    // Xoá.
+    await user.click(within(panel2).getByRole("button", { name: "Xoá Mila" }));
+    await waitFor(() => expect(within(panel2).queryByLabelText("Tên nhân vật Mila")).toBeNull());
+    await waitFor(() => expect(backend.projects.list()[0].characters.some((item) => item.name === "Mila")).toBe(false), { timeout: 3000 });
+  });
+});

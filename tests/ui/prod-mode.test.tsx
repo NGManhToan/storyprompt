@@ -17,7 +17,12 @@ it("app thật: không có Mô phỏng; bước 2 có nút lớn Tạo tất c�
   await user.click(document.querySelector<HTMLButtonElement>('nav.steps button[data-s="1"]')!);
   expect(screen.queryByRole("button", { name: "Mô phỏng" })).toBeNull();
   expect(document.querySelector('nav.steps button[data-s="1"]')?.textContent).toContain("Kịch bản gốc");
+  expect(screen.getByTestId("script-source-sub").textContent).toBe("Lời thoại từ file SRT, dùng để tạo prompt và ảnh");
+  // "Viết kịch bản AI" (viết truyện mới) nằm trong menu Thêm, không còn trên thanh đầu.
+  expect(document.querySelector(".top .head-actions > [data-testid=script-open]")).toBeNull();
+  await openMenu(user);
   expect(screen.getByTestId("script-open").textContent).toContain("Viết kịch bản AI");
+  await user.keyboard("{Escape}");
 
   await user.click(document.querySelector<HTMLButtonElement>('nav.steps button[data-s="2"]')!);
   const bar = screen.getByTestId("all-prompts");

@@ -255,14 +255,60 @@ export function useStudio() {
     await ingest("nha-ben-song-20.srt", await response.text());
   }
 
+  const sameName = (a: string, b: string) => a.localeCompare(b, "vi", { sensitivity: "accent" }) === 0;
+
+  /** Bỏ nhân vật: cả tên tự nhận từ lời thoại lẫn tên thêm tay (trước đây bỏ tên thêm tay không có tác dụng). */
   function removeName(name: string) {
-    setNames((current) => current.filter((item) => item !== name));
+    setNames((current) => current.filter((item) => !sameName(item, name)));
+    setSettings((current) => ({ ...current, extraNames: splitExtraNames(current.extraNames).filter((item) => !sameName(item, name)).join(", ") }));
   }
 
+  /** Thêm nhân vật (thẻ @Tên). Lưu cả vào danh sách nhân vật của dự án để cắt lại cảnh không mất. */
   function addName(name: string) {
-    const next = name.trim();
+    const next = name.trim().replace(/^@+/, "");
     if (!next) return;
-    setNames((current) => (current.some((item) => item.localeCompare(next, "vi", { sensitivity: "accent" }) === 0) ? current : [...current, next]));
+    setNames((current) => (current.some((item) => sameName(item, next)) ? current : [...current, next]));
+    setSettings((current) => {
+      const list = splitExtraNames(current.extraNames);
+      return list.some((item) => sameName(item, next)) ? current : { ...current, extraNames: [...list, next].join(", ") };
+    });
+  }
+
+  /** Đổi tên nhân vật: đổi luôn thẻ @Cũ → @Mới trong prompt đã viết và danh sách nhân vật trong khung. */
+  function renameName(from: string, to: string) {
+    const next = to.trim().replace(/^@+/, "");
+    if (!next || sameName(from, next)) return;
+    const swap = (item: string) => (sameName(item, from) ? next : item);
+    setNames((current) => current.map(swap).filter((item, index, list) => list.findIndex((other) => sameName(other, item)) === index));
+    setSettings((current) => ({ ...current, extraNames: [...new Set(splitExtraNames(current.extraNames).map(swap))].join(", ") }));
+    const tag = new RegExp(`@${from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}_])`, "gu");
+    setResults((current) => current.map((row) => {
+      const prompt = row.prompt.replace(tag, `@${next}`);
+      const cast = row.visibleCast?.map(swap);
+      return prompt === row.prompt && !row.visibleCast?.some((item) => sameName(item, from)) ? row : { ...row, prompt, visibleCast: cast };
+    }));
+  }
+
+  /** Dự án trống (vừa tạo): bỏ file, cảnh, prompt đang mở. Lượt chạy cũ vẫn còn trong Lịch sử. */
+  function clearProject() {
+    jobAttached.current = "";
+    lsSet(JOB_KEY, "");
+    setJob(null);
+    setJobNotice(null);
+    setFileName("");
+    setProject("");
+    setRawText("");
+    setScenes([]);
+    setNames([]);
+    setResults([]);
+    setLogs([]);
+    setReport(null);
+    setBible(null);
+    setWarnings([]);
+    setError("");
+    setResumeOffer(null);
+    setPhase("idle");
+    setLabel("");
   }
 
   /** Gom cập nhật từ server vào state: cảnh bạn đã sửa tay (edited) không bị ghi đè. */
@@ -803,6 +849,9 @@ export function useStudio() {
     loadSample,
     removeName,
     addName,
+    renameName,
+    clearProject,
+    ingest,
     applyCheckpoint,
     dismissResume: () => setResumeOffer(null),
     run,

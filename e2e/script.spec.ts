@@ -19,6 +19,8 @@ async function openStudio(page: Page) {
     }
   });
   await page.goto("/");
+  // "Viết kịch bản AI" nằm trong menu Thêm.
+  await page.locator("#more").click();
   await page.getByTestId("script-open").click();
   const studio = page.getByTestId("script-studio");
   await expect(studio).toBeVisible();
@@ -67,6 +69,8 @@ test("kịch bản: mẫu → 1-Click 2 phần (stream) → phát âm → tìm &
 
   // Lưu trong máy: tải lại trang vẫn còn.
   await page.reload();
+  // "Viết kịch bản AI" nằm trong menu Thêm.
+  await page.locator("#more").click();
   await page.getByTestId("script-open").click();
   expect(await page.getByTestId("script-studio").getByLabel("Nội dung kịch bản").inputValue()).toContain("movement four");
 });

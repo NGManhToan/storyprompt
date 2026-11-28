@@ -44,7 +44,7 @@ async function runMock(user: ReturnType<typeof userEvent.setup>) {
 describe("App R2: 3 bước", () => {
   it("mở file mẫu → danh sách 20 cảnh, lọc, chuyển cảnh, đổi bước", async () => {
     const { user } = await openSample();
-    expect(screen.getByText("nha-ben-song-20.srt")).toBeTruthy();
+    expect(screen.getByTestId("project-switcher").textContent).toContain("nha-ben-song-20");
     // Bộ lọc: chưa chạy nên "Xong" rỗng.
     await user.click(screen.getByRole("button", { name: /^Xong/ }));
     expect(sceneRows()).toHaveLength(0);

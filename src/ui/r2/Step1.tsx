@@ -26,7 +26,7 @@ const ScriptScene = memo(function ScriptScene({ scene, on, onSelect }: { scene: 
   );
 });
 
-export function Step1({ studio, selectedId, onSelect, onRunAll, usable }: { studio: Studio; selectedId?: string; onSelect: (id: string) => void; onRunAll: (mode: "live" | "mock") => void; usable: boolean }) {
+export function Step1({ studio, selectedId, onSelect, onRunAll, usable, onCharacters }: { studio: Studio; selectedId?: string; onSelect: (id: string) => void; onRunAll: (mode: "live" | "mock") => void; usable: boolean; onCharacters?: () => void }) {
   const [confirm, setConfirm] = useState<{ mode: ChunkMode; seconds: number } | null>(null);
   const [newName, setNewName] = useState("");
   const page = useRef<HTMLDivElement>(null);
@@ -90,9 +90,9 @@ export function Step1({ studio, selectedId, onSelect, onRunAll, usable }: { stud
                   <input value={studio.settings.topic || ""} placeholder="VD: gia đình, hoài niệm" onChange={(event) => studio.setSettings({ ...studio.settings, topic: event.target.value })} />
                   <div className="dd-cap">Nhân vật chính</div>
                   <input value={studio.settings.protagonist || ""} placeholder="VD: Lan" onChange={(event) => studio.setSettings({ ...studio.settings, protagonist: event.target.value })} />
-                  <div className="dd-cap">Nhân vật ({studio.names.length})</div>
+                  <div className="dd-cap">Nhân vật ({studio.knownNames.length}){onCharacters ? <button type="button" className="linkish" onClick={onCharacters}>Quản lý nhân vật…</button> : null}</div>
                   <div className="chips names">
-                    {studio.names.map((name) => (
+                    {studio.knownNames.map((name) => (
                       <span key={name} className="nm">{name}<button type="button" aria-label={`Bỏ ${name}`} onClick={() => studio.removeName(name)}><X size={11} /></button></span>
                     ))}
                     <form onSubmit={(event) => { event.preventDefault(); studio.addName(newName); setNewName(""); }}>
@@ -111,7 +111,8 @@ export function Step1({ studio, selectedId, onSelect, onRunAll, usable }: { stud
       </div>
       <div className="card scr">
         <div className="h">
-          <span><ScrollText size={15} /> Kịch bản
+          <span><ScrollText size={15} /> Kịch bản gốc
+            <small className="h-sub" data-testid="script-source-sub">Lời thoại từ file SRT, dùng để tạo prompt và ảnh</small>
             <em className={`st${running ? " think" : ""}`}><b className="sa">Cảnh {String(index + 1).padStart(2, "0")} / {studio.scenes.length}</b><b className="sb">{studio.label}</b></em>
           </span>
           <span className="h-note">{studio.fileName}</span>

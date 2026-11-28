@@ -22,7 +22,7 @@ function FileGlyph({ ext = "SRT" }: { ext?: string }) {
 }
 
 /** Empty state drop zone (lucianlabs 032 dash march + 432 file upload + 090 error jig). */
-export function DropZone({ errorKey, onPick, onSample, hint }: { errorKey: number; onPick: () => void; onSample: () => void; hint?: string }) {
+export function DropZone({ errorKey, onPick, onSample, hint, onScript }: { errorKey: number; onPick: () => void; onSample: () => void; hint?: string; onScript?: () => void }) {
   const [shake, setShake] = useState(false);
   useEffect(() => {
     if (!errorKey) return;
@@ -52,6 +52,7 @@ export function DropZone({ errorKey, onPick, onSample, hint }: { errorKey: numbe
         <kbd>⌘O</kbd>
       </div>
       <button className="dz-sample" type="button" onClick={onSample}><Sparkles size={14} /> Thử với file mẫu</button>
+      {onScript ? <button className="dz-script linkish" type="button" data-testid="dz-script" onClick={onScript}>Chưa có SRT? Viết kịch bản bằng AI</button> : null}
       {hint ? <p className="dz-hint">{hint}</p> : null}
     </div>
   );

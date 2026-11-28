@@ -11,6 +11,7 @@ netlify/.netlify
 bench-results
 samples
 jobs
+/projects
 .flow-profile
 flow-cache
 public-link.txt

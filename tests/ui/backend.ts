@@ -18,6 +18,7 @@ import { memoryUsage } from "../../src/server/jobLanes.js";
 import { JobManager } from "../../src/server/jobs.js";
 import { handleJobsApi, isJobsPath } from "../../src/server/jobsApi.js";
 import { handleScriptApi, isScriptPath } from "../../src/server/script/api.js";
+import { handleProjectsApi, isProjectsPath, ProjectStore } from "../../src/server/projects.js";
 
 export type Route = (request: Request, url: URL) => Promise<Response | undefined> | Response | undefined;
 
@@ -29,6 +30,7 @@ export type Backend = {
   flowDriver: MockFlowDriver;
   jobs: JobManager;
   flow: FlowImageManager;
+  projects: ProjectStore;
   dispose: () => void;
 };
 
@@ -46,6 +48,7 @@ export function startBackend(options: { allowMock?: boolean } = {}): Backend {
   const flowDriver = new MockFlowDriver();
   const flow = new FlowImageManager({ dir: join(dir, "flow"), driver: flowDriver, sleep: async () => {} });
   const runs = new AssistantRuns(jobs, flow, { forceMockPrompts: true });
+  const projects = new ProjectStore(join(dir, "projects"), { jobsDir: join(dir, "jobs") });
   const overrides: Route[] = [];
   const backend: Backend = {
     calls: [],
@@ -55,6 +58,7 @@ export function startBackend(options: { allowMock?: boolean } = {}): Backend {
     flowDriver,
     jobs,
     flow,
+    projects,
     dispose: () => {
       delete process.env.STORYPROMPT_ALLOW_MOCK;
       vi.unstubAllGlobals();
@@ -83,6 +87,7 @@ export function startBackend(options: { allowMock?: boolean } = {}): Backend {
     if (isAssistantRunPath(path)) return handleAssistantRuns(request, runs);
     if (isFlowPath(path)) return handleFlowApi(request, flow, flowDriver);
     if (isJobsPath(path)) return handleJobsApi(request, jobs);
+    if (isProjectsPath(path)) return handleProjectsApi(request, projects);
     if (isAssistantPath(path)) return handleAssistantApi(request, { env, usage });
     if (isScriptPath(path)) return handleScriptApi(request, { env, usage, dataDir: dir });
     return handleApi(request);

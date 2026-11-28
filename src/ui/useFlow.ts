@@ -68,7 +68,8 @@ export function imageUrl(jobId: string, file: string, download = false) {
 }
 
 /** Trạng thái nút "Tạo ảnh" (Flow chạy nền ở server; đóng tab vẫn chạy). */
-export function useFlow(project: string, label = "") {
+/** project: khoá lưu job Flow (id dự án). preferred: job Flow đã gắn với dự án ở server (mở trên máy khác vẫn thấy ảnh). */
+export function useFlow(project: string, label = "", preferred = "") {
   const [status, setStatus] = useState<FlowStatus | null>(null);
   const [jobId, setJobId] = useState("");
   const [summary, setSummary] = useState<FlowJobSummary | null>(null);
@@ -138,9 +139,16 @@ export function useFlow(project: string, label = "") {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId, status?.activeJob]);
 
+  // Dự án đã lưu job Flow ở server: dùng luôn (thiết bị khác, trình duyệt mới).
+  useEffect(() => {
+    if (jobId || !preferred) return;
+    remember(preferred);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jobId, preferred, project]);
+
   // Chưa lưu job Flow cho dự án này (mở lại file cùng tên, trình duyệt khác): nhận job Flow mới nhất cùng tên file để thấy ảnh đã tạo.
   useEffect(() => {
-    if (jobId || !label) return;
+    if (jobId || preferred || !label) return;
     let cancelled = false;
     void call<{ jobs: { id: string; label: string; createdAt: number; images?: number }[] }>("/api/flow/jobs")
       .then((body) => {
@@ -155,7 +163,7 @@ export function useFlow(project: string, label = "") {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jobId, label, project]);
+  }, [jobId, label, project, preferred]);
 
   const running = Boolean(summary && RUNNING.has(summary.status));
   useEffect(() => {

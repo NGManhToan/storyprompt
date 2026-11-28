@@ -6,6 +6,7 @@ import { handleApi } from "./src/server/api.js";
 import { fileUsage } from "./src/server/jobLanes.js";
 import { JobManager } from "./src/server/jobs.js";
 import { handleJobsApi, isJobsPath } from "./src/server/jobsApi.js";
+import { handleProjectsApi, isProjectsPath, ProjectStore } from "./src/server/projects.js";
 import { loadEnvFiles } from "./src/server/env.js";
 import { handleFlowApi, isFlowPath } from "./src/server/flow/api.js";
 import { FlowBrowser, hiddenModeFromEnv } from "./src/server/flow/chrome.js";
@@ -29,6 +30,8 @@ const jobsDir = process.env.STORYPROMPT_JOBS_DIR || join(root, "jobs");
 // Bộ đếm hạn mức ngày dùng chung cho job chạy nền và trợ lý AI (cùng tệp usage.json).
 const usage = fileUsage(join(jobsDir, "usage.json"));
 const jobs = new JobManager({ dir: jobsDir, usage });
+// Dự án (nhiều SRT/nhân vật/phong cách riêng). Lần đầu tự tạo từ các lượt chạy cũ trong jobs/.
+const projects = new ProjectStore(process.env.STORYPROMPT_PROJECTS_DIR || join(root, "projects"), { jobsDir });
 // Job bị ngắt vì server khởi động lại và chỉ dùng khóa .env thì tự chạy tiếp.
 for (const id of jobs.interruptedServerJobs()) {
   const resumed = jobs.resume(id, []);
@@ -138,7 +141,7 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (url.startsWith("/api")) {
-      const body = req.method === "GET" || req.method === "HEAD" || req.method === "DELETE" ? undefined : await readBody(req, isJobsPath(url.split("?")[0]) ? 12_000_000 : isAssistantPath(url.split("?")[0]) ? 6_000_000 : isScriptPath(url.split("?")[0]) ? 4_000_000 : 2_000_000);
+      const body = req.method === "GET" || req.method === "HEAD" || req.method === "DELETE" ? undefined : await readBody(req, isJobsPath(url.split("?")[0]) ? 12_000_000 : isProjectsPath(url.split("?")[0]) ? 4_500_000 : isAssistantPath(url.split("?")[0]) ? 6_000_000 : isScriptPath(url.split("?")[0]) ? 4_000_000 : 2_000_000);
       const headers = new Headers();
       for (const [key, value] of Object.entries(req.headers)) {
         if (typeof value === "string") headers.set(key, value);
@@ -156,7 +159,9 @@ const server = createServer(async (req, res) => {
         signal: abort.signal,
       });
       const path = url.split("?")[0];
-      const response = isJobsPath(path)
+      const response = isProjectsPath(path)
+        ? await handleProjectsApi(request, projects)
+        : isJobsPath(path)
         ? await handleJobsApi(request, jobs)
         : isAssistantPath(path)
           ? await handleAssistantApi(request, { env: process.env, usage })

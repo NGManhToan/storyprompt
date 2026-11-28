@@ -2,7 +2,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { startBackend, type Backend } from "./backend.js";
-import { clip, menuItem, openJob, openSample, promptBox, runMock, sceneRows } from "./helpers.js";
+import { clip, menuItem, openJob, openMenu, openSample, promptBox, runMock, sceneRows } from "./helpers.js";
 
 let backend: Backend;
 beforeEach(() => {
@@ -103,6 +103,7 @@ describe("Trợ lý AI (model giả)", () => {
 describe("Xưởng Kịch bản (Gemini giả)", () => {
   it("mẫu → 1-Click 2 phần (stream) → phát âm → tìm & thay + hoàn tác → xuất → chuyển thành cảnh", async () => {
     const { user } = await openSample();
+    await openMenu(user);
     await user.click(screen.getByTestId("script-open"));
     const studio = screen.getByTestId("script-studio");
     await user.click(within(studio).getAllByRole("button", { name: /Thanksgiving Dinner/ })[0]);
@@ -136,6 +137,7 @@ describe("Xưởng Kịch bản (Gemini giả)", () => {
 
   it("quy tắc lưu ở server, cài đặt prompt lưu/khôi phục", async () => {
     const { user } = await openSample();
+    await openMenu(user);
     await user.click(screen.getByTestId("script-open"));
     const studio = screen.getByTestId("script-studio");
     const rules = await within(studio).findByTestId("script-rules");

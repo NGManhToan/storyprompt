@@ -931,3 +931,40 @@ html, body { overflow-x: hidden; }
 @media (pointer: coarse) {
   .banners a, .banners button, .opt, .ai, .file { min-height: 40px; display: inline-flex; align-items: center; }
 }
+
+/* ------------------------------ dự án + nhân vật ------------------------------ */
+.proj-tg { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; }
+.proj-tg .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj .dd { min-width: 300px; max-width: min(380px, 92vw); }
+.proj-list { max-height: 46vh; overflow: auto; }
+.proj-list .it small { color: var(--ink3); font-size: 11.5px; }
+.proj-list .it[aria-current="true"] { color: var(--ink); background: color-mix(in srgb, var(--acc) 12%, transparent); }
+.proj-empty { margin: 6px 10px; font-size: 12.5px; color: var(--ink3); list-style: none; }
+.proj-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; font-size: 12.5px; color: var(--ink2); }
+.proj-form input { flex: 1 1 160px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--bg); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.linkish { border: 0; background: none; padding: 0 0 0 8px; color: var(--acc); font-size: 12px; text-decoration: underline; cursor: pointer; }
+.dz-script { margin-top: 10px; font-size: 13px; }
+.h-sub { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--ink3); overflow: hidden; text-overflow: ellipsis; }
+.ss-sub { font-size: 12px; color: var(--ink3); }
+.chars-panel { position: fixed; inset: 24px; margin: auto; z-index: 60; width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 48px); overflow: auto; padding: 16px 18px; border: 0; border-radius: 20px; background: var(--s1); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line2), var(--shadow); }
+.chars-help, .chars-foot { margin: 8px 0; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.chars-missing { display: flex; align-items: center; gap: 6px; margin: 8px 0; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; color: #ffcf7a; background: color-mix(in srgb, #ffb020 12%, transparent); }
+.chars-list { display: grid; gap: 8px; margin: 10px 0; padding: 0; list-style: none; }
+.chr { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px; border-radius: 14px; background: var(--s2); box-shadow: inset 0 0 0 1px var(--line); }
+.chr.noref { box-shadow: inset 0 0 0 1px color-mix(in srgb, #ffb020 45%, var(--line)); }
+.chr-ref { display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--s3); color: var(--ink2); cursor: pointer; }
+.chr-ref img { width: 100%; height: 100%; object-fit: cover; }
+.chr-main { display: grid; gap: 4px; min-width: 0; }
+.chr-name { display: flex; align-items: center; gap: 2px; font-weight: 600; }
+.chr-name span { color: var(--acc); }
+.chr-name input, .chr-note, .chars-add input { min-width: 0; min-height: 34px; padding: 0 9px; border: 0; border-radius: 9px; background: var(--bg); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.chr-name input { flex: 1; font-weight: 600; }
+.chr-warn { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #ffcf7a; }
+.chars-add { display: flex; flex-wrap: wrap; gap: 8px; }
+.chars-add input { flex: 1 1 150px; }
+@media (max-width: 520px) {
+  .proj-tg { max-width: 150px; }
+  .chars-panel { inset: 8px; padding: 12px; }
+  .chr { grid-template-columns: 48px minmax(0, 1fr) auto; }
+  .chr-ref { width: 48px; height: 48px; }
+}

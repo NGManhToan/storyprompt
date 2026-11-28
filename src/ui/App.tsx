@@ -16,6 +16,9 @@ import { ScriptStudio, type ScriptLaunch } from "./ScriptStudio.js";
 import { ShareLink } from "./ShareLink.js";
 import { ShotsEditor } from "./ShotsEditor.js";
 import { downloadNameOf, imageUrl, useFlow, type FlowHook } from "./useFlow.js";
+import { useProjects } from "./useProjects.js";
+import { ProjectSwitcher } from "./r2/ProjectSwitcher.js";
+import { CharactersPanel } from "./CharactersPanel.js";
 import { loadStills, saveStills } from "./storage.js";
 import { formatElapsed, useStudio } from "./useStudio.js";
 import { CommandBar, type Command } from "./r2/CommandBar.js";
@@ -143,7 +146,14 @@ export function App() {
   const [errKey, setErrKey] = useState(0);
   const [drag, setDrag] = useState<{ kind: "srt" | "image" | "bad"; x: number; y: number } | null>(null);
   const [runningSince, setRunningSince] = useState<Record<string, number>>({});
-  const flow = useFlow(studio.project, studio.fileName);
+  const projects = useProjects(studio);
+  // Mỗi dự án giữ job ảnh Flow riêng (lưu ở server), chưa có dự án thì theo file đang mở.
+  const flow = useFlow(projects.current?.id || studio.project, studio.fileName, projects.current?.flowJobId ?? "");
+  useEffect(() => {
+    projects.syncFlow(flow.jobId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flow.jobId, projects.current?.id]);
+  const [charsOpen, setCharsOpen] = useState(false);
   const [flowOpen, setFlowOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [scriptOpen, setScriptOpen] = useState(false);
@@ -525,7 +535,7 @@ export function App() {
             ) : null}
             <span className="mark" aria-hidden="true"><Sparkles /></span>
             <b>StoryPrompt</b>
-            {studio.fileName ? <button className="file" type="button" title="Nhập file khác" onClick={openFile}><span className="file-name">{studio.fileName}</span></button> : null}
+            <ProjectSwitcher projects={projects} fileName={studio.fileName} onImport={() => { projects.markImport(); openFile(); }} />
           </div>
           <nav className="tabs steps" ref={tabsRef} aria-label="Các bước">
             <span className="pill" style={pill ? { left: pill.left, width: pill.width } : { opacity: 0 }} />
@@ -536,7 +546,6 @@ export function App() {
             ))}
           </nav>
           <div className="right head-actions">
-            <button className="hb" type="button" title="Viết kịch bản 3.000–4.000 từ (2 phần), sửa phát âm, tìm & thay, chuyển thành cảnh" onClick={() => setScriptOpen(true)} data-testid="script-open" aria-label="Viết kịch bản AI (xưởng viết kịch bản mới)"><ScrollText size={15} /><span>Viết kịch bản AI</span></button>
             <button className="hb ai-hb" type="button" title="Ra lệnh cho AI: sửa hàng loạt, rà lỗi, chạy hết, phân cảnh, viết kịch bản" onClick={() => setAssistantOpen(true)} data-testid="assistant-open"><WandSparkles size={15} /><span>Trợ lý AI</span></button>
             <button className={`hb${flow.running ? " live" : ""}`} type="button" title="Tạo ảnh bằng Google Flow (chạy nền)" disabled={!usable && !flow.summary} onClick={() => setFlowOpen(true)} data-testid="flow-open"><ImageIcon size={15} /><span>{flowLabel}</span></button>
             <ShareLink />
@@ -556,6 +565,7 @@ export function App() {
                     </>
                   )}
                   <div className="dd-sep" />
+                  <button className="it" type="button" role="menuitem" title="Viết câu chuyện mới bằng AI, sau đó chuyển thành cảnh (không cần khi đã có SRT)" onClick={() => { setScriptOpen(true); close(); }} data-testid="script-open"><ScrollText /><span>Viết kịch bản AI (chưa có SRT)</span></button>
                   <button className="it" type="button" role="menuitem" onClick={() => { openFile(); close(); }}><FileUp /><span>Nhập file SRT khác</span><kbd>⌘O</kbd></button>
                   <button className="it" type="button" role="menuitem" title="Báo cáo" onClick={() => { setReportOpen(true); close(); }}><BarChart3 /><span>Báo cáo</span></button>
                   <button className="it" type="button" role="menuitem" title="Lịch sử chạy" onClick={() => { studio.openHistory(); close(); }}><History /><span>Lịch sử chạy</span></button>
@@ -653,7 +663,7 @@ export function App() {
               </div>
             )}
             <div className="foot">
-              <button className="cast" type="button" onClick={() => setStep(1)} disabled={!hasScenes} title="Nhân vật (sửa ở bước 1)"><Users size={15} />Nhân vật · {studio.knownNames.length}</button>
+              <button className="cast" type="button" onClick={() => setCharsOpen(true)} disabled={!hasScenes} title="Nhân vật: thêm, đổi tên, xoá, ảnh tham chiếu Flow" data-testid="characters-open"><Users size={15} />Nhân vật · {studio.knownNames.length}</button>
               <div className="prog" title={`${counts.done}/${studio.scenes.length} prompt xong · ${withImages} ảnh`}>
                 <ProgressRing pct={counts.pct} size={20} stroke={2.6} />
                 <span className="mono">{counts.done}/{studio.scenes.length}</span>
@@ -665,13 +675,13 @@ export function App() {
             {!hasScenes || job ? (
               <div className="view on v0">
                 {job ? <ParsePanel job={job} sceneCount={studio.scenes.length} onDone={finishImport} /> : (
-                  <DropZone errorKey={errKey} onPick={openFile} onSample={() => void loadSample()} hint={studio.resumeOffer ? `Có bản lưu ${new Date(studio.resumeOffer.savedAt).toLocaleString("vi-VN")}.` : undefined} />
+                  <DropZone errorKey={errKey} onPick={openFile} onSample={() => void loadSample()} onScript={() => setScriptOpen(true)} hint={studio.resumeOffer ? `Có bản lưu ${new Date(studio.resumeOffer.savedAt).toLocaleString("vi-VN")}.` : undefined} />
                 )}
               </div>
             ) : selected ? (
               <div className={`view on v${step}`} key={step}>
                 {step === 1 ? (
-                  <Step1 studio={studio} selectedId={selected.sceneId} onSelect={setSelectedId} onRunAll={runAll} usable={usable} />
+                  <Step1 studio={studio} selectedId={selected.sceneId} onSelect={setSelectedId} onRunAll={runAll} usable={usable} onCharacters={() => setCharsOpen(true)} />
                 ) : step === 2 ? (
                   <>
                     <AllPromptsBar
@@ -810,6 +820,12 @@ export function App() {
       {studio.settingsOpen ? <SettingsDrawer studio={studio} onClose={() => studio.setSettingsOpen(false)} /> : null}
       {studio.historyOpen ? <HistoryDialog studio={studio} /> : null}
       {assistantOpen ? <AssistantPanel studio={studio} flow={flow} flowInputs={flowInputs} onClose={() => setAssistantOpen(false)} onOpenScript={(item) => { setScriptLaunch({ action: item.action, topic: item.topic, contentFocus: item.contentFocus, note: item.note, nonce: Date.now() }); setAssistantOpen(false); setScriptOpen(true); }} /> : null}
+      {charsOpen ? <CharactersPanel studio={studio} flow={flow} projects={projects} onClose={() => setCharsOpen(false)} onRename={(from, to) => {
+        studio.renameName(from, to);
+        // Bản nháp prompt đang gõ dở cũng đổi @Cũ → @Mới.
+        const tag = new RegExp(`@${from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}_])`, "gu");
+        setDrafts((current) => Object.fromEntries(Object.entries(current).map(([id, text]) => [id, text.replace(tag, `@${to.trim().replace(/^@+/, "")}`)])));
+      }} /> : null}
       {scriptOpen ? <ScriptStudio studio={studio} launch={scriptLaunch} onClose={() => setScriptOpen(false)} /> : null}
       {flowOpen ? <FlowPanel flow={flow} scenes={flowInputs} mockCount={mockPrompts} names={studio.knownNames} label={studio.fileName || "StoryPrompt"} onClose={() => setFlowOpen(false)} /> : null}
       {studio.resumeOffer ? (

@@ -28,6 +28,8 @@ test("thanh đầu R2: Kịch bản, Trợ lý AI, Tạo ảnh, ⌘K, menu Thêm
   await openSample(page);
   // Link chia sẻ chỉ hiện (gọn trong thanh đầu) khi đường hầm đang bật.
 
+  // "Viết kịch bản AI" nằm trong menu Thêm.
+  await page.locator("#more").click();
   await page.getByTestId("script-open").click();
   await expect(page.getByTestId("script-studio")).toBeVisible();
   await page.getByTestId("script-studio").getByRole("button", { name: /Đóng/ }).first().click();

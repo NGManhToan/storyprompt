@@ -968,3 +968,42 @@ html, body { overflow-x: hidden; }
   .chr { grid-template-columns: 48px minmax(0, 1fr) auto; }
   .chr-ref { width: 48px; height: 48px; }
 }
+
+/* Dự án trống: 2 lựa chọn ngang nhau (Nhập file SRT / Viết kịch bản) */
+.dz.dz2 { width: min(720px, 94%); padding: 44px 32px 34px; border-radius: 24px; background: color-mix(in srgb, var(--s1) 88%, transparent); box-shadow: var(--shadow), inset 0 0 0 1px var(--line); }
+.dz2 .dz-sub { max-width: 520px; }
+.dz-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; margin-top: 24px; }
+.dz-choice { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 168px; padding: 22px 16px; border: 0; border-radius: 18px; background: var(--s2); box-shadow: inset 0 0 0 1px var(--line2); color: var(--ink); text-align: center; cursor: pointer; transition: transform .3s var(--spring), box-shadow .2s, background .2s; }
+.dz-choice > svg { width: 38px; height: 38px; color: var(--acc); }
+.dz-choice b { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+.dz-choice small { font-size: 12.5px; color: var(--ink2); max-width: 240px; }
+.dz-choice:hover, .dz-choice:focus-visible { transform: translateY(-2px); background: color-mix(in srgb, var(--acc) 10%, var(--s2)); box-shadow: inset 0 0 0 1.5px var(--acc); outline: none; }
+@media (max-width: 520px) { .dz-choices { grid-template-columns: 1fr; } .dz-choice { min-height: 112px; } .dz.dz2 { padding: 28px 14px 22px; } }
+
+/* Bước 1: ô soạn kịch bản (tự viết / AI viết giúp) */
+.view.vw { display: flex; flex-direction: column; min-height: 0; padding: 0; }
+.card.writer { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; padding-bottom: 12px; }
+.card.writer .h-r { display: flex; align-items: center; gap: 8px; }
+.w-saved { font-size: 11.5px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; }
+.w-text { flex: 1; min-height: 46vh; margin: 0 15px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--field, var(--s1)); color: var(--ink); font: 15px/1.6 var(--sans, inherit); resize: vertical; }
+.w-text:focus { outline: none; box-shadow: inset 0 0 0 1.5px var(--acc); }
+.w-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 0 15px; }
+.w-stats { font-size: 12px; color: var(--ink2); }
+.w-how { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px; border-radius: 10px; background: var(--s2); }
+.w-how button { height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--ink2); font-size: 12.5px; cursor: pointer; }
+.w-how button.on { background: var(--s1); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line2); font-weight: 600; }
+.w-preview { margin: 0 15px; padding: 8px 12px 8px 14px; list-style: none; border-radius: 10px; background: var(--s2); font-size: 12.5px; color: var(--ink2); display: grid; gap: 4px; max-height: 150px; overflow: auto; }
+.w-preview b { color: var(--acc); margin-right: 6px; font-size: 11px; }
+.w-preview .more { color: var(--ink3); }
+.w-act { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 0 15px; }
+.w-act .linkish { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
+.w-act .confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+@media (max-width: 520px) { .w-text { min-height: 40vh; margin: 0 10px; } .w-bar, .w-act, .w-preview { margin-left: 10px; margin-right: 10px; padding-left: 0; padding-right: 0; } }
+@media (pointer: coarse) { .mini { min-height: 40px !important; } .w-how button, .w-act button { min-height: 40px; } }
+@media (max-width: 520px) { .main:has(.dz2) > .side, .main:has(.card.writer) > .side { display: none; } }
+.view.vw { align-items: stretch; justify-content: flex-start; }
+.card.writer { width: 100%; min-width: 0; align-self: stretch; box-sizing: border-box; }
+.card.writer .h { flex-wrap: wrap; min-width: 0; }
+.card.writer .h > span { min-width: 0; }
+.card.writer .h-sub { white-space: normal; }
+.w-text { min-width: 0; box-sizing: border-box; width: auto; }

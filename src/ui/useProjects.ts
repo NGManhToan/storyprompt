@@ -179,11 +179,13 @@ export function useProjects(studio: Studio) {
   const creating = useRef(false);
   /** Người dùng chọn "Nhập file SRT vào dự án này": file mới thay file cũ của dự án đang mở. */
   const importInto = useRef("");
+  const lastSource = useRef("");
   useEffect(() => {
     if (!loaded || switching.current || creating.current || !fileName || !hasScenes) return;
     const characters = studio.knownNames.map((name) => ({ name, note: current?.characters.find((row) => same(row.name, name))?.note }));
     // Chưa có dự án, hoặc dự án đang mở là của file khác: tạo dự án mới (không ghi đè dự án cũ).
-    if (current && importInto.current === current.id && current.fileName !== fileName) {
+    if (current && importInto.current === current.id && (current.fileName !== fileName || studio.rawText !== lastSource.current)) {
+      lastSource.current = studio.rawText;
       importInto.current = "";
       void patch(current.id, { fileName, source: studio.rawText || undefined, jobId: jobId || "", flowJobId: "", characters });
       return;
@@ -211,7 +213,19 @@ export function useProjects(studio: Studio) {
     if (jobId && current.jobId !== jobId) body.jobId = jobId;
     if (Object.keys(body).length) void patch(current.id, body);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, fileName, jobId, hasScenes, current?.id, current?.fileName, current?.jobId]);
+  }, [loaded, fileName, jobId, hasScenes, current?.id, current?.fileName, current?.jobId, studio.rawText]);
+
+  // Kịch bản tự viết / AI viết vừa chia thành cảnh: lưu văn bản vào đúng dự án chứa file đó.
+  const savedScript = useRef("");
+  useEffect(() => {
+    const text = studio.typedScript;
+    if (!text || !current || switching.current || current.fileName !== fileName) return;
+    const key = `${current.id}\u0000${text}`;
+    if (savedScript.current === key) return;
+    savedScript.current = key;
+    void patch(current.id, { script: text });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studio.typedScript, current?.id, current?.fileName, fileName]);
 
   /** Job ảnh Flow của dự án đổi (tạo ảnh mới): lưu vào dự án. */
   const syncFlow = (flowJobId: string) => {
@@ -239,9 +253,37 @@ export function useProjects(studio: Studio) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id]);
 
-  const markImport = () => { importInto.current = current?.id ?? ""; };
+  const markImport = () => {
+    importInto.current = current?.id ?? "";
+    lastSource.current = studio.rawText;
+  };
 
-  return { projects, current, loaded, error, clearError: () => setError(""), open, create, duplicate, remove, rename, setNote, refresh, markImport, syncFlow };
+  /** Kịch bản dạng văn bản đã lưu của dự án đang mở ("" nếu chưa có). */
+  async function loadScript(): Promise<string> {
+    if (!current?.hasScript) return "";
+    const body = await api<{ text: string }>(`/api/projects/${current.id}/script`).catch(() => ({ text: "" }));
+    return body.text || "";
+  }
+
+  /** Lưu bản nháp kịch bản (chưa chia cảnh). Chưa có dự án nào: tạo một dự án mới để giữ bản nháp. */
+  async function saveScript(text: string) {
+    if (current) return patch(current.id, { script: text });
+    if (!text.trim() || creating.current) return null;
+    creating.current = true;
+    try {
+      const { project } = await api<{ project: ProjectRecord }>("/api/projects", { method: "POST", body: JSON.stringify({ name: "Kịch bản mới", script: text }) });
+      upsert(project);
+      select(project.id);
+      return project;
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : String(problem));
+      return null;
+    } finally {
+      creating.current = false;
+    }
+  }
+
+  return { projects, current, loaded, error, clearError: () => setError(""), open, create, duplicate, remove, rename, setNote, refresh, markImport, syncFlow, loadScript, saveScript };
 }
 
 export type ProjectsHook = ReturnType<typeof useProjects>;

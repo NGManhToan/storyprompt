@@ -20,9 +20,11 @@ export type ProjectRecord = {
   style?: { prefix: string; footer: string };
   /** Có lưu nội dung SRT gốc trên server (projects/<id>.src.txt). */
   hasSource?: boolean;
+  /** Có lưu kịch bản tự viết / AI viết (projects/<id>.script.txt). */
+  hasScript?: boolean;
 };
 
-export type ProjectPatch = Partial<Pick<ProjectRecord, "name" | "fileName" | "jobId" | "flowJobId" | "characters" | "style">> & { source?: string };
+export type ProjectPatch = Partial<Pick<ProjectRecord, "name" | "fileName" | "jobId" | "flowJobId" | "characters" | "style">> & { source?: string; script?: string };
 
 const MAX_PROJECTS = 200;
 const MAX_SOURCE = 4_000_000;
@@ -117,6 +119,16 @@ export class ProjectStore {
     return join(this.dir, `${id.replace(/[^a-z0-9-]/gi, "")}.src.txt`);
   }
 
+  private scriptFile(id: string) {
+    return join(this.dir, `${id.replace(/[^a-z0-9-]/gi, "")}.script.txt`);
+  }
+
+  /** Kịch bản dạng văn bản của dự án (tự viết hoặc AI viết), trước khi chia cảnh. */
+  script(id: string): string | null {
+    const file = this.scriptFile(id);
+    return this.get(id) && existsSync(file) ? readFileSync(file, "utf8") : null;
+  }
+
   list(): ProjectRecord[] {
     return [...this.projects].sort((a, b) => b.updatedAt - a.updatedAt);
   }
@@ -159,6 +171,16 @@ export class ProjectStore {
       writeFileSync(this.sourceFile(id), patch.source);
       record.hasSource = true;
     }
+    if (typeof patch.script === "string") {
+      if (patch.script.length > MAX_SOURCE) return undefined;
+      if (patch.script.trim()) {
+        writeFileSync(this.scriptFile(id), patch.script);
+        record.hasScript = true;
+      } else {
+        rmSync(this.scriptFile(id), { force: true });
+        record.hasScript = false;
+      }
+    }
     record.updatedAt = this.now();
     this.save();
     return record;
@@ -167,7 +189,7 @@ export class ProjectStore {
   duplicate(id: string): ProjectRecord | { error: string } | undefined {
     const record = this.get(id);
     if (!record) return undefined;
-    const copy = this.create({ name: `${record.name} (bản sao)`, fileName: record.fileName, jobId: record.jobId, characters: record.characters, style: record.style, source: this.source(id) ?? undefined });
+    const copy = this.create({ name: `${record.name} (bản sao)`, fileName: record.fileName, jobId: record.jobId, characters: record.characters, style: record.style, source: this.source(id) ?? undefined, script: this.script(id) ?? undefined });
     return copy;
   }
 
@@ -177,6 +199,7 @@ export class ProjectStore {
     this.projects = this.projects.filter((item) => item.id !== id);
     if (this.projects.length === before) return false;
     rmSync(this.sourceFile(id), { force: true });
+    rmSync(this.scriptFile(id), { force: true });
     this.save();
     return true;
   }
@@ -210,6 +233,7 @@ export async function handleProjectsApi(request: Request, store: ProjectStore): 
     const text = store.source(id);
     return text === null ? json({ error: "Dự án chưa có file nguồn." }, 404) : json({ fileName: store.get(id)?.fileName ?? "", text });
   }
+  if (action === "script" && method === "GET") return json({ text: store.script(id) ?? "" });
   if (action === "duplicate" && method === "POST") {
     const copy = store.duplicate(id);
     return !copy ? json({ error: "Không tìm thấy dự án." }, 404) : "error" in copy ? json(copy, 400) : json({ project: copy }, 201);

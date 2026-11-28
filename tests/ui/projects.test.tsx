@@ -27,8 +27,10 @@ describe("Nhiều dự án", () => {
     await user.type(within(projectMenu()).getByLabelText("Tên dự án mới"), "Tập 2{Enter}");
     await waitFor(() => expect(switcher().textContent).toContain("Tập 2"));
     await waitFor(() => expect(sceneRows()).toHaveLength(0));
-    expect(screen.getByRole("button", { name: /Thử với file mẫu/ })).toBeTruthy();
-    expect(screen.getByTestId("dz-script").textContent).toContain("Chưa có SRT");
+    // Dự án trống: đúng 2 lựa chọn, không còn "Thử với file mẫu" hay link "Chưa có SRT".
+    const zone = screen.getByTestId("dropzone");
+    expect(within(zone).getAllByRole("button").map((item) => item.querySelector("b")?.textContent)).toEqual(["Nhập file SRT", "Viết kịch bản"]);
+    expect(screen.queryByText(/Thử với file mẫu|Chưa có SRT/)).toBeNull();
     expect(backend.projects.list().map((item) => item.name)).toContain("Tập 2");
 
     // Quay lại dự án 1: cảnh nạp lại từ SRT lưu ở server.
@@ -103,5 +105,63 @@ describe("Nhân vật của dự án", () => {
     await user.click(within(panel2).getByRole("button", { name: "Xoá Mila" }));
     await waitFor(() => expect(within(panel2).queryByLabelText("Tên nhân vật Mila")).toBeNull());
     await waitFor(() => expect(backend.projects.list()[0].characters.some((item) => item.name === "Mila")).toBe(false), { timeout: 3000 });
+  });
+});
+
+describe("Viết kịch bản (tự gõ / dán)", () => {
+  const SCRIPT = "It is 8:03 in the morning on a gray Monday. You sit at the kitchen table with the loan papers.\n\nDerek walks in, still in his work jacket. He drops his keys on the counter and stares at you.\n\nChloe calls from the hallway. Nobody answers her.";
+
+  it("dự án trống → Viết kịch bản → gõ → chia theo câu; lưu vào dự án; Sửa kịch bản → chia lại theo đoạn", async () => {
+    const { App } = await import("../../src/ui/App.js");
+    const { render } = await import("@testing-library/react");
+    const userEvent = (await import("@testing-library/user-event")).default;
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByTestId("dz-write"));
+    const box = await screen.findByTestId("script-writer-text") as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: SCRIPT } });
+    expect(screen.getByTestId("script-writer-stats").textContent).toMatch(/\d+ từ · 6 câu/);
+    // Chưa có dự án: bản nháp tự lưu thành dự án mới.
+    await waitFor(() => expect(backend.projects.list()).toHaveLength(1), { timeout: 5000 });
+    const id = backend.projects.list()[0].id;
+    expect(backend.projects.script(id)).toBe(SCRIPT);
+    expect(screen.getByTestId("script-writer-saved").textContent).toMatch(/Đã lưu vào dự án/);
+
+    await user.click(screen.getByRole("radio", { name: "Mỗi câu một cảnh" }));
+    expect(screen.getByTestId("script-writer-preview").textContent).toContain("và 2 cảnh nữa");
+    await user.click(screen.getByTestId("script-writer-split"));
+    await waitFor(() => expect(sceneRows()).toHaveLength(6), { timeout: 10_000 });
+    expect(screen.queryByTestId("script-writer")).toBeNull();
+    expect(screen.getByTestId("script-source-sub").textContent).toContain("kịch bản bạn viết");
+    await waitFor(() => expect(backend.projects.get(id)).toMatchObject({ hasScript: true, hasSource: true }));
+    expect(backend.projects.list()).toHaveLength(1);
+
+    // Quay lại sửa: mở đúng văn bản đã lưu, chia lại theo đoạn (cần xác nhận) → 3 cảnh, vẫn cùng dự án.
+    await user.click(screen.getByTestId("script-edit"));
+    await waitFor(() => expect((screen.getByTestId("script-writer-text") as HTMLTextAreaElement).value).toBe(SCRIPT));
+    await user.click(screen.getByRole("radio", { name: "Mỗi đoạn một cảnh" }));
+    await user.click(screen.getByTestId("script-writer-split"));
+    await user.click(within(screen.getByRole("group", { name: "Xác nhận chia lại cảnh" })).getByRole("button", { name: "Chia lại" }));
+    await waitFor(() => expect(sceneRows()).toHaveLength(3), { timeout: 10_000 });
+    expect(backend.projects.list()).toHaveLength(1);
+    await waitFor(() => expect(backend.projects.source(id)).toContain("Derek walks in"));
+
+    // "Nhờ AI viết giúp" mở xưởng viết kịch bản AI; đóng ô soạn trả về các cảnh.
+    await user.click(screen.getByTestId("script-edit"));
+    await user.click(await screen.findByTestId("script-writer-ai"));
+    expect(await screen.findByTestId("script-studio")).toBeTruthy();
+    await user.click(within(screen.getByTestId("script-studio")).getAllByRole("button", { name: /Đóng/ })[0]);
+    await user.click(screen.getByRole("button", { name: "Đóng soạn kịch bản" }));
+    expect(sceneRows()).toHaveLength(3);
+  });
+
+  it("theo thời lượng: gom câu thành cảnh ~8 giây; xem trước khớp số cảnh tạo ra", async () => {
+    const { previewScenes } = await import("../../src/ui/r2/ScriptWriter.js");
+    const long = Array.from({ length: 12 }, (_, i) => `Sentence number ${i + 1} describes the quiet kitchen in some detail today.`).join(" ");
+    const scenes = previewScenes(long, "seconds", 8);
+    expect(scenes.length).toBeGreaterThan(2);
+    expect(scenes.length).toBeLessThan(12);
+    expect(previewScenes("", "sentence")).toEqual([]);
+    expect(previewScenes("A. B!\n\nC?", "paragraph")).toEqual(["A. B!", "C?"]);
   });
 });

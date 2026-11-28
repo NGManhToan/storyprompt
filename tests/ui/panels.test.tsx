@@ -2,7 +2,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { startBackend, type Backend } from "./backend.js";
-import { clip, menuItem, openJob, openMenu, openSample, promptBox, runMock, sceneRows } from "./helpers.js";
+import { menuItem, openJob, openMenu, openSample, runMock, sceneRows } from "./helpers.js";
 
 let backend: Backend;
 beforeEach(() => {
@@ -160,33 +160,15 @@ describe("Xưởng Kịch bản (Gemini giả)", () => {
   });
 });
 
-describe("Phân cảnh 2–4 shot", () => {
-  it("chia 3 shot (xác nhận) → danh sách shot; Flow đếm thêm 2 ảnh; bỏ phân cảnh", async () => {
+describe("Không phân cảnh shot", () => {
+  it("dải dưới bước 2 không có nút Chia 2–4 shot hay nhóm Số ảnh cho cảnh", async () => {
     const { user } = await openSample();
     await runMock(user);
-    const flowCount = async () => {
-      await user.click(screen.getByTestId("flow-open"));
-      const panel = screen.getByRole("dialog", { name: "Tạo ảnh bằng Google Flow" });
-      const button = await within(panel).findByRole("button", { name: /Tạo ảnh cho \d+ cảnh/ });
-      const value = Number((button.textContent ?? "").replace(/\D/g, ""));
-      await user.click(within(panel).getByRole("button", { name: "Đóng" }));
-      return value;
-    };
-    const before = await flowCount();
-    await user.click(screen.getByTestId("shots-toggle"));
-    const editor = screen.getByTestId("shots-editor");
-    fireEvent.change(within(editor).getByLabelText("Số shot mỗi cảnh"), { target: { value: "3" } });
-    await user.click(within(editor).getByRole("button", { name: /Phân cảnh \(2–4 Shots\)/ }));
-    await waitFor(() => expect(editor.querySelectorAll(".shot-list > li")).toHaveLength(3), { timeout: 10_000 });
-    await user.click(within(editor).getByRole("button", { name: /Áp dụng 1 cảnh \(\+2 ảnh Flow\)/ }));
-    await user.click(within(editor).getByRole("button", { name: "Xác nhận lưu phân cảnh" }));
-    await waitFor(() => expect(screen.getByTestId("scene-shot-list").querySelectorAll(":scope > li")).toHaveLength(3));
-    expect(await flowCount()).toBe(before + 2);
-    await user.click(screen.getByRole("button", { name: "Bỏ phân cảnh" }));
-    const confirm = document.querySelector(".card-actions.confirm")!;
-    await user.click(within(confirm as HTMLElement).getByRole("button", { name: "Bỏ phân cảnh" }));
-    await waitFor(() => expect(screen.queryByTestId("scene-shot-list")).toBeNull());
-    expect(promptBox()?.value).not.toBe("");
+    expect(screen.queryByTestId("shots-toggle")).toBeNull();
+    expect(screen.queryByTestId("scene-shots")).toBeNull();
+    expect(screen.queryByText(/Chia 2–4 shot|Số ảnh cho cảnh|Bỏ phân cảnh/)).toBeNull();
+    await user.click(screen.getByTestId("assistant-open"));
+    expect(screen.queryByText(/thành 3 shot/)).toBeNull();
   });
 });
 
@@ -241,12 +223,11 @@ describe("Cài đặt, lịch sử, báo cáo, ⌘K, link chia sẻ, giao diện
     await user.click(screen.getByRole("button", { name: "Đóng" }));
   });
 
-  it("lịch sử chạy: liệt kê, mở lại, xoá; báo cáo; ⌘K; giao diện sáng; link chia sẻ sao chép", async () => {
+  it("lịch sử chạy: liệt kê, mở lại, xoá; báo cáo; ⌘K; giao diện sáng; không còn nút Link chia sẻ", async () => {
     backend.share = { url: "https://demo-link.trycloudflare.com", status: "on" };
     const { user, id } = await openJob("lich-su.srt");
-    await waitFor(() => expect(screen.getByTestId("share-link").getAttribute("href")).toBe("https://demo-link.trycloudflare.com"));
-    await user.click(screen.getByTestId("share-copy"));
-    await waitFor(async () => expect(await clip()).toBe("https://demo-link.trycloudflare.com"));
+    expect(screen.queryByTestId("share-link")).toBeNull();
+    expect(screen.queryByTestId("share-copy")).toBeNull();
 
     await menuItem(user, "Lịch sử chạy");
     const history = screen.getByRole("dialog", { name: "Lịch sử chạy" });

@@ -9,7 +9,8 @@ import type { Checkpoint } from "../core/pipeline.js";
 import { isMockResult, runPipeline } from "../core/pipeline.js";
 import { createAbortableSleep, utcDay } from "../core/scheduler.js";
 import { parseSrt } from "../core/srt.js";
-import type { RequestLog, RunReport, Scene, SceneResult, SceneShot, StoryBible } from "../core/types.js";
+import { scriptSentences, scriptToSrt } from "../core/script/bridge.js";
+import type { RequestLog, RunReport, Scene, SceneResult, StoryBible } from "../core/types.js";
 import { emptyResult, hashString } from "../core/types.js";
 import { pickAnchor } from "../core/providers/mock.js";
 import { validateDraft, visualKey } from "../core/validators.js";
@@ -94,6 +95,8 @@ export function useStudio() {
   const [chunkMode, setChunkMode] = useState<ChunkMode>("headings");
   const [duration, setDuration] = useState(8);
   const [masterScript, setMasterScript] = useState("");
+  /** Kịch bản dạng văn bản vừa được chia thành cảnh (tự viết hoặc AI viết); "" khi cảnh đến từ file SRT. Dùng để lưu vào dự án. */
+  const [typedScript, setTypedScript] = useState("");
   const [guideOpen, setGuideOpen] = useState(false);
   const [usage, setUsage] = useState(() => loadUsage());
   const abortRef = useRef<AbortController | null>(null);
@@ -198,6 +201,7 @@ export function useStudio() {
     lsSet(JOB_KEY, "");
     setJob(null);
     setJobNotice(null);
+    setTypedScript("");
     setFileName(name);
     setProject(projectId(name, text));
     setRawText(text);
@@ -246,15 +250,6 @@ export function useStudio() {
     await ingest(file.name, text);
   }
 
-  async function loadSample() {
-    const response = await fetch("/samples/nha-ben-song-20.srt");
-    if (!response.ok) {
-      setError("Không tải được file mẫu.");
-      return;
-    }
-    await ingest("nha-ben-song-20.srt", await response.text());
-  }
-
   const sameName = (a: string, b: string) => a.localeCompare(b, "vi", { sensitivity: "accent" }) === 0;
 
   /** Bỏ nhân vật: cả tên tự nhận từ lời thoại lẫn tên thêm tay (trước đây bỏ tên thêm tay không có tác dụng). */
@@ -291,6 +286,8 @@ export function useStudio() {
 
   /** Dự án trống (vừa tạo): bỏ file, cảnh, prompt đang mở. Lượt chạy cũ vẫn còn trong Lịch sử. */
   function clearProject() {
+    setTypedScript("");
+    setMasterScript("");
     jobAttached.current = "";
     lsSet(JOB_KEY, "");
     setJob(null);
@@ -380,6 +377,7 @@ export function useStudio() {
   }
 
   async function attachJob(id: string) {
+    setTypedScript("");
     jobAttached.current = id;
     jobRev.current = 0;
     lsSet(JOB_KEY, id);
@@ -727,28 +725,29 @@ export function useStudio() {
     return saveCheckpoint({ id: project, fileName, savedAt: Date.now(), scenes: updated, knownNames, bible: bible ?? undefined, results, logs, report: report ?? undefined, masterScript: masterScript || undefined });
   }
 
-  /** Lưu phân cảnh 2–4 shot (null = bỏ phân cảnh, quay về 1 ảnh/cảnh). */
-  async function applyShots(map: Record<string, SceneShot[] | null>) {
-    const ids = Object.keys(map);
-    if (!ids.length) return false;
-    const updated = results.map((row) => {
-      if (!(row.sceneId in map)) return row;
-      const shots = map[row.sceneId];
-      const next: SceneResult = { ...row };
-      if (shots && shots.length >= 2) next.shots = shots.map((shot) => ({ prompt: shot.prompt, visibleCast: shot.visibleCast, cameraAngle: shot.cameraAngle }));
-      else delete next.shots;
-      return next;
-    });
-    setResults(updated);
-    const stored = await saveCheckpoint({ id: project, fileName, savedAt: Date.now(), scenes, knownNames, bible: bible ?? undefined, results: updated, logs, report: report ?? undefined, masterScript: masterScript || undefined });
-    setToast(stored ? `Đã lưu phân cảnh ${ids.length} cảnh` : "Không lưu được bản nháp");
-    return stored;
-  }
-
   /** Mở kịch bản đã viết như một file SRT (đường "Chuyển kịch bản thành cảnh"), kèm kịch bản gốc làm MASTER_SCRIPT. */
   async function ingestScript(name: string, srt: string, master: string) {
     await ingest(name.endsWith(".srt") ? name : `${name}.srt`, srt);
     setMasterScript(master.slice(0, 60_000));
+    setTypedScript(master);
+  }
+
+  /**
+   * "Tự viết kịch bản" → "Chia thành cảnh". how:
+   * - "seconds": theo tốc độ đọc, gom thành cảnh ~8 giây (như file SRT);
+   * - "sentence": mỗi câu một cảnh; "paragraph": mỗi đoạn (cách nhau một dòng trống) một cảnh.
+   * Cảnh vẫn sửa được ở bước 2; kịch bản gốc giữ làm MASTER_SCRIPT để prompt hiểu cả câu chuyện.
+   */
+  async function ingestTyped(name: string, script: string, how: "seconds" | "sentence" | "paragraph") {
+    const base = (name.replace(/\.(srt|txt)$/i, "").trim() || "kich-ban").slice(0, 80);
+    if (how === "seconds") return ingestScript(base, scriptToSrt(script).srt, script);
+    const lines = how === "sentence"
+      ? scriptSentences(script)
+      : script.split(/\r?\n\s*\r?\n/).map((part) => part.replace(/\s+/g, " ").trim()).filter(Boolean);
+    if (!lines.length) return;
+    await ingest(`${base}.txt`, lines.join("\n"));
+    setMasterScript(script.slice(0, 60_000));
+    setTypedScript(script);
   }
 
   /** Body tạo job prompt ở server (giống nút Chạy), dùng cho lệnh "chạy hết" của trợ lý. */
@@ -838,6 +837,8 @@ export function useStudio() {
     duration,
     masterScript,
     setMasterScript,
+    typedScript,
+    ingestTyped,
     guideOpen,
     setGuideOpen,
     recut: (mode: ChunkMode, seconds = duration) => {
@@ -846,7 +847,6 @@ export function useStudio() {
       setToast(`Đã cắt lại: ${mode === "headings" ? "theo tiêu đề cảnh" : mode === "sense" ? "cụm nghĩa" : `${seconds}s`}`);
     },
     onFile,
-    loadSample,
     removeName,
     addName,
     renameName,
@@ -858,7 +858,6 @@ export function useStudio() {
     stop,
     saveEdit,
     applyEdits,
-    applyShots,
     editScene,
     ingestScript,
     jobSpec,

@@ -16,17 +16,18 @@ async function openSample(page: Page) {
     }
   });
   await page.goto("/");
-  await page.locator(".dz-sample").click();
+  await page.locator('input[accept=".srt,.txt"]').setInputFiles("public/samples/nha-ben-song-20.srt");
   await expect.poll(async () => page.locator("#list .scene").count(), { timeout: 30_000 }).toBeGreaterThan(3);
 }
 
-test("thanh đầu R2: Kịch bản, Trợ lý AI, Tạo ảnh, ⌘K, menu Thêm/Xuất, link chia sẻ, phông tự host", async ({ page }) => {
+test("thanh đầu R2: Kịch bản, Trợ lý AI, Tạo ảnh, ⌘K, menu Thêm/Xuất, không có link chia sẻ, phông tự host", async ({ page }) => {
   const external: string[] = [];
   page.on("request", (request) => {
     if (/fonts\.(googleapis|gstatic)\.com/.test(request.url())) external.push(request.url());
   });
   await openSample(page);
-  // Link chia sẻ chỉ hiện (gọn trong thanh đầu) khi đường hầm đang bật.
+  // Không còn nút Link chia sẻ trên thanh đầu.
+  await expect(page.getByTestId("share-bar")).toHaveCount(0);
 
   // "Viết kịch bản AI" nằm trong menu Thêm.
   await page.locator("#more").click();
@@ -132,4 +133,20 @@ test("bước 3: lưới dùng ảnh Flow thật (giả lập), tải từng ả
   await page.getByTestId("flow-open").click();
   const stop = dialog.getByRole("button", { name: "Dừng" });
   if (await stop.isVisible()) await stop.click();
+});
+
+test("dự án trống: chỉ 2 nút (Nhập file SRT, Viết kịch bản); tự viết → chia thành cảnh → Sửa kịch bản", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  const zone = page.getByTestId("dropzone");
+  await expect(zone.getByRole("button")).toHaveCount(2);
+  await expect(page.getByText("Thử với file mẫu")).toHaveCount(0);
+  await page.getByTestId("dz-write").click();
+  await page.getByTestId("script-writer-text").fill("You open the door. Derek is waiting in the rain.\n\nChloe hands you the letter. You read it twice.");
+  await page.getByRole("radio", { name: "Mỗi câu một cảnh" }).click();
+  await page.getByTestId("script-writer-split").click();
+  await expect(page.locator("#list .scene")).toHaveCount(4);
+  await page.getByTestId("script-edit").click();
+  await expect(page.getByTestId("script-writer-text")).toHaveValue(/Chloe hands you the letter/);
 });

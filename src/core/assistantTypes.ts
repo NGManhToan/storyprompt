@@ -39,11 +39,9 @@ export type RunProposal = {
 };
 export type RedoProposal = { kind: "redo"; id: string; sceneId: string; before: string; after: string; visibleCast: string[]; instruction: string; issues: QaIssue[] };
 export type QaProposal = { kind: "qa"; id: string; report: QaReport; from?: string; to?: string };
-/** Phân cảnh 2–4 shot cho một khoảng cảnh: thẻ cho xem trước, chỉ tạo shot khi bấm, chỉ lưu khi bấm Áp dụng. */
-export type ShotsProposal = { kind: "shots"; id: string; sceneIds: string[]; count: 2 | 3 | 4 | "auto"; estimatedImages: number; currentImages: number };
 /** Mở xưởng Kịch bản với chủ đề/nội dung điền sẵn và một việc cần làm (viết, mở rộng, sửa phát âm). */
 export type ScriptProposal = { kind: "script"; id: string; action: "write" | "expand" | "phonetics"; topic: string; contentFocus: string; note: string };
-export type Proposal = EditProposal | RunProposal | RedoProposal | QaProposal | ShotsProposal | ScriptProposal;
+export type Proposal = EditProposal | RunProposal | RedoProposal | QaProposal | ScriptProposal;
 
 export type AssistantStats = { calls: number; ms: number; inputTokens: number; outputTokens: number; model: string; tools: string[] };
 export type AssistantReply = { reply: string; proposals: Proposal[]; stats: AssistantStats };

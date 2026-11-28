@@ -13,27 +13,12 @@ function usable(result: SceneResult | undefined): result is SceneResult {
   return Boolean(result?.prompt) && (result!.status === "accepted" || result!.status === "edited");
 }
 
-/** Mã ảnh của shot thứ index (0-based) trong một cảnh. */
-export function shotId(sceneId: string, index: number): string {
-  return `${sceneId}-s${index + 1}`;
-}
-
 export function flowScenes(scenes: Scene[], results: SceneResult[], options: FlowOptions): FlowScene[] {
   return scenes.flatMap((scene) => {
     const result = results.find((item) => item.sceneId === scene.sceneId);
     if (!usable(result)) return [];
     const cast = result.visibleCast ?? [];
-    const time = scene.timeRange || (scene.start || scene.end ? `${scene.start} - ${scene.end}` : "");
-    const shots = (result.shots ?? []).filter((shot) => shot.prompt.trim());
-    if (shots.length >= 2) {
-      // Phân cảnh 2–4 shot: mỗi shot một ảnh, mã "<cảnh>-s<số>" để Flow và tệp zip giữ đúng thứ tự.
-      return shots.map((shot, index) => ({
-        id: shotId(scene.sceneId, index),
-        time,
-        references: referencesFor(shot.visibleCast ?? [], options.roster ?? []),
-        prompt: composeFlowPrompt(shot.prompt, shot.visibleCast ?? [], options.prefix, options.footer, options.arSuffix ? options.aspectRatio ?? "16:9" : undefined),
-      }));
-    }
+    // Mỗi cảnh đúng 1 ảnh Flow (không phân cảnh shot); shots cũ nếu còn trong dữ liệu bị bỏ qua.
     return [
       {
         id: scene.sceneId,

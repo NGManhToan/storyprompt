@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Send, ShieldCheck, Sparkles, Wand2, X } from "lucide-react";
 import type { AssistantReply, AssistantSnapshot, AssistantStats, EditItem, EditProposal, Proposal, QaProposal, RedoProposal, RunProposal, ScriptProposal } from "../core/assistantTypes.js";
-import { ShotsEditor } from "./ShotsEditor.js";
 import { eqName } from "../core/cast.js";
 import { sceneNumber } from "../core/flowNames.js";
 import { composeFlowPrompt, DEFAULT_CHARACTERS, referencesFor } from "../core/flow.js";
@@ -20,7 +19,6 @@ const EXAMPLES = [
   "Cảnh 40 đến 60 đổi sang ánh đèn bàn ấm",
   "Làm lại ảnh cảnh 12 cho góc rộng hơn",
   "Tạo prompt rồi tạo ảnh luôn, nhân vật You và Derek",
-  "Phân cảnh 10 đến 12 thành 3 shot",
   "Viết kịch bản mới về hàng xóm khoe thuyền mua trả góp",
 ];
 
@@ -319,16 +317,6 @@ function ProposalCard(props: {
     );
   }
   if (proposal.kind === "fullRun") return <RunCard {...props} proposal={proposal} closed={closed} status={status} />;
-  if (proposal.kind === "shots") {
-    return (
-      <div className="card shots" data-testid="shots-card">
-        <b>Phân cảnh 2–4 shot: {proposal.sceneIds.length} cảnh ({proposal.sceneIds[0]}{proposal.sceneIds.length > 1 ? `–${proposal.sceneIds[proposal.sceneIds.length - 1]}` : ""})</b>
-        <p className="card-sub">Ước tính {proposal.estimatedImages} shot → khi tạo ảnh sẽ thêm khoảng {proposal.estimatedImages - proposal.currentImages} ảnh Flow.</p>
-        {card.state === "dismissed" ? status : <ShotsEditor studio={props.studio} sceneIds={proposal.sceneIds} initialCount={proposal.count} />}
-        {card.state === "open" ? <div className="card-actions"><button type="button" onClick={props.onDismiss}>Bỏ qua</button></div> : null}
-      </div>
-    );
-  }
   if (proposal.kind === "script") {
     const label = proposal.action === "write" ? "Mở và viết kịch bản (2 phần)" : proposal.action === "expand" ? "Mở và mở rộng lên 3.000–4.000 từ" : "Mở và sửa phát âm (miễn phí)";
     return (

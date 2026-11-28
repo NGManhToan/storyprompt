@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { App } from "../../src/ui/App.js";
 import { startBackend, type Backend } from "./backend.js";
+import { importSample } from "./helpers.js";
 
 let backend: Backend;
 beforeEach(() => {
@@ -18,7 +19,7 @@ const prompt = () => document.querySelector<HTMLTextAreaElement>("#prompt");
 async function openSample() {
   const user = userEvent.setup();
   const view = render(<App />);
-  await user.click(await screen.findByRole("button", { name: /Thử với file mẫu/ }));
+  await importSample(user);
   await waitFor(() => expect(sceneRows().length).toBe(20), { timeout: 10_000 });
   return { user, view };
 }
@@ -42,7 +43,7 @@ async function runMock(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("App R2: 3 bước", () => {
-  it("mở file mẫu → danh sách 20 cảnh, lọc, chuyển cảnh, đổi bước", async () => {
+  it("nhập file SRT → danh sách 20 cảnh, lọc, chuyển cảnh, đổi bước", async () => {
     const { user } = await openSample();
     expect(screen.getByTestId("project-switcher").textContent).toContain("nha-ben-song-20");
     // Bộ lọc: chưa chạy nên "Xong" rỗng.

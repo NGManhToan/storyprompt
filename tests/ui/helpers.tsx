@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect } from "vitest";
@@ -13,10 +14,18 @@ export const SRT6 = Array.from({ length: 6 }, (_, i) => {
   return `${i + 1}\n${t(i * 8)} --> ${t(i * 8 + 8)}\nDerek đặt chén số ${i + 1} xuống bàn gỗ.\n`;
 }).join("\n");
 
+/** File SRT mẫu 20 cảnh (public/samples), nhập qua nút "Nhập file SRT" như người dùng. */
+export const sampleFile = () => new File([readFileSync("public/samples/nha-ben-song-20.srt", "utf8")], "nha-ben-song-20.srt", { type: "application/x-subrip" });
+
+export async function importSample(user: User) {
+  await screen.findByTestId("dz-import");
+  await user.upload(document.querySelector<HTMLInputElement>('input[accept=".srt,.txt"]')!, sampleFile());
+}
+
 export async function openSample() {
   const user = userEvent.setup();
   const view = render(<App />);
-  await user.click(await screen.findByRole("button", { name: /Thử với file mẫu/ }));
+  await importSample(user);
   await waitFor(() => expect(sceneRows().length).toBe(20), { timeout: 10_000 });
   return { user, view };
 }

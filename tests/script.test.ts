@@ -22,7 +22,7 @@ import { memoryUsage } from "../src/server/jobLanes.js";
 import { resetSharedLimiters } from "../src/server/geminiLimiter.js";
 import { runAssistant } from "../src/server/assistant/agent.js";
 import { mockModel } from "../src/server/assistant/mockModel.js";
-import type { AssistantSnapshot, ScriptProposal, ShotsProposal } from "../src/core/assistantTypes.js";
+import type { AssistantSnapshot, ScriptProposal } from "../src/core/assistantTypes.js";
 
 const KEY = "TESTKEY-SCRIPT-123";
 const kb = (file: string) => readFileSync(join("/workspace/kb", file), "utf8");
@@ -160,7 +160,7 @@ describe("phân cảnh 2–4 shot", () => {
     expect(bad.error).toBeTruthy();
   });
 
-  it("Flow nhận từng shot thành một ảnh riêng", () => {
+  it("Flow luôn 1 ảnh mỗi cảnh, bỏ qua shots cũ trong dữ liệu", () => {
     const scenes = [scene("001", "x"), scene("002", "y")];
     const results: SceneResult[] = scenes.map((item) => ({ ...emptyResult(item), status: "accepted", prompt: "@Derek sits at a table.", visibleCast: ["Derek"] }));
     results[1].shots = [
@@ -169,9 +169,10 @@ describe("phân cảnh 2–4 shot", () => {
       { prompt: "Medium shot of @Chloe by the door.", visibleCast: ["Chloe"] },
     ];
     const flow = flowScenes(scenes, results, { prefix: "", footer: "", roster: names });
-    expect(flow.map((item) => item.id)).toEqual(["001", "002-s1", "002-s2", "002-s3"]);
-    expect(flow[3].references).toEqual(["Chloe"]);
-    expect(flow[2].references).toEqual([]);
+    expect(flow.map((item) => item.id)).toEqual(["001", "002"]);
+    expect(flow[1].references).toEqual(["Derek"]);
+    expect(flow[1].prompt).toContain("sits at a table");
+    expect(flow.some((item) => /-s\d/.test(item.id))).toBe(false);
   });
 });
 
@@ -298,13 +299,9 @@ describe("trợ lý AI: phân cảnh và mở xưởng kịch bản", () => {
     } as unknown as AssistantSnapshot;
   }
 
-  it("“phân cảnh 2 đến 4 thành 3 shot” → thẻ phân cảnh có số ảnh", async () => {
+  it("“phân cảnh … thành 3 shot” → không còn thẻ phân cảnh (app không chia shot)", async () => {
     const reply = await runAssistant({ model: mockModel, history: [{ role: "user", text: "Phân cảnh 2 đến 4 thành 3 shot" }], snapshot: snap() });
-    const card = reply.proposals.find((item) => item.kind === "shots") as ShotsProposal;
-    expect(card.sceneIds).toEqual(["002", "003", "004"]);
-    expect(card.count).toBe(3);
-    expect(card.estimatedImages).toBe(9);
-    expect(card.currentImages).toBe(3);
+    expect(reply.proposals.some((item) => (item.kind as string) === "shots")).toBe(false);
   });
 
   it("“viết kịch bản …” → thẻ mở xưởng, không cần SRT", async () => {

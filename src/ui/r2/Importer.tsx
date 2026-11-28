@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FileText, Image as ImageIcon, Sparkles } from "lucide-react";
+import { FileText, Image as ImageIcon, PenLine, Sparkles } from "lucide-react";
 import { ProgressRing } from "./Ring.js";
 
 export type ImportJob = {
@@ -21,8 +21,11 @@ function FileGlyph({ ext = "SRT" }: { ext?: string }) {
   );
 }
 
-/** Empty state drop zone (lucianlabs 032 dash march + 432 file upload + 090 error jig). */
-export function DropZone({ errorKey, onPick, onSample, hint, onScript }: { errorKey: number; onPick: () => void; onSample: () => void; hint?: string; onScript?: () => void }) {
+/**
+ * Dự án trống: đúng 2 lựa chọn ngang nhau, "Nhập file SRT" và "Viết kịch bản" (tự gõ/dán, có "AI viết giúp" bên trong).
+ * Vẫn thả file .srt/.txt vào cả cửa sổ được.
+ */
+export function DropZone({ errorKey, onPick, onWrite, hint }: { errorKey: number; onPick: () => void; onWrite: () => void; hint?: string }) {
   const [shake, setShake] = useState(false);
   useEffect(() => {
     if (!errorKey) return;
@@ -31,28 +34,22 @@ export function DropZone({ errorKey, onPick, onSample, hint, onScript }: { error
     return () => window.clearTimeout(timer);
   }, [errorKey]);
   return (
-    <div className={`drop dz${shake ? " err" : ""}`} data-testid="dropzone">
+    <div className={`drop dz dz2${shake ? " err" : ""}`} data-testid="dropzone">
       <div className="dz-glow" aria-hidden="true" />
-      <div className="dz-card" aria-hidden="true" />
-      <svg className="dz-dash" aria-hidden="true" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="dzg" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#8A6CFF" />
-            <stop offset=".5" stopColor="#3DA2FF" />
-            <stop offset="1" stopColor="#3FE0B5" />
-          </linearGradient>
-        </defs>
-        <rect x="1" y="1" rx="22" ry="22" />
-      </svg>
-      <FileGlyph />
-      <h2>Thả file .srt vào đây</h2>
-      <p className="dz-sub">Mỗi cảnh sẽ có một prompt tiếng Anh cho Google Flow. Nhận cả .txt.</p>
-      <div className="dz-act">
-        <button className="dz-pick" type="button" onClick={onPick}>hoặc chọn file</button>
-        <kbd>⌘O</kbd>
+      <h2>Bắt đầu dự án</h2>
+      <p className="dz-sub">Nhập phụ đề có sẵn hoặc tự viết kịch bản. Mỗi cảnh sẽ có một prompt tiếng Anh cho Google Flow.</p>
+      <div className="dz-choices">
+        <button className="dz-choice" type="button" onClick={onPick} data-testid="dz-import">
+          <FileText strokeWidth={1.6} aria-hidden="true" />
+          <b>Nhập file SRT</b>
+          <small>Chọn file .srt hoặc .txt, hay thả file vào đây</small>
+        </button>
+        <button className="dz-choice" type="button" onClick={onWrite} data-testid="dz-write">
+          <PenLine strokeWidth={1.6} aria-hidden="true" />
+          <b>Viết kịch bản</b>
+          <small>Gõ hoặc dán kịch bản, có AI viết giúp</small>
+        </button>
       </div>
-      <button className="dz-sample" type="button" onClick={onSample}><Sparkles size={14} /> Thử với file mẫu</button>
-      {onScript ? <button className="dz-script linkish" type="button" data-testid="dz-script" onClick={onScript}>Chưa có SRT? Viết kịch bản bằng AI</button> : null}
       {hint ? <p className="dz-hint">{hint}</p> : null}
     </div>
   );

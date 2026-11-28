@@ -97,7 +97,7 @@ test("kịch bản: quy tắc lưu ở server, cài đặt prompt lưu/khôi ph�
   await expect(studio.getByTestId("script-tts-reason")).toContainText("mock");
 });
 
-test("kịch bản → cảnh → phân cảnh 3 shot (xác nhận) → Flow đếm đúng số ảnh", async ({ page }) => {
+test("kịch bản → cảnh → Flow 1 ảnh mỗi cảnh, không có phân cảnh shot", async ({ page }) => {
   const studio = await openStudio(page);
   await studio.getByRole("button", { name: "Blue-Collar Route", exact: false }).first().click();
   await studio.getByRole("button", { name: "Tạo riêng P1" }).click();
@@ -131,17 +131,9 @@ test("kịch bản → cảnh → phân cảnh 3 shot (xác nhận) → Flow đ�
   expect(before).toBeGreaterThan(0);
   expect(before).toBeLessThanOrEqual(total);
 
-  await page.getByTestId("shots-toggle").click();
-  const editor = page.getByTestId("shots-editor");
-  await editor.getByLabel("Số shot mỗi cảnh").selectOption("3");
-  await editor.getByRole("button", { name: /Phân cảnh \(2–4 Shots\)/ }).click();
-  await expect(editor.locator(".shot-list > li")).toHaveCount(3);
-  await editor.getByRole("button", { name: /Áp dụng 1 cảnh \(\+2 ảnh Flow\)/ }).click();
-  await expect(editor.getByRole("group", { name: "Xác nhận phân cảnh" })).toContainText("thêm 2");
-  await editor.getByRole("button", { name: "Xác nhận lưu phân cảnh" }).click();
-  await expect(page.getByTestId("scene-shot-list").locator("> li")).toHaveCount(3);
-
-  expect(await flowCount()).toBe(before + 2);
+  await expect(page.getByTestId("shots-toggle")).toHaveCount(0);
+  await expect(page.getByText("Chia 2–4 shot")).toHaveCount(0);
+  expect(await flowCount()).toBe(before);
 });
 
 test("trợ lý: lệnh viết kịch bản mở xưởng với Topic điền sẵn", async ({ page }) => {

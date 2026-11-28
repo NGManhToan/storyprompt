@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from "react";
-import { ChevronDown, FlaskConical, ScrollText, Sparkles, X } from "lucide-react";
+import { ChevronDown, FlaskConical, PenLine, ScrollText, Sparkles, X } from "lucide-react";
 import type { ChunkMode } from "../../core/chunk.js";
 import type { useStudio } from "../useStudio.js";
 import { Dropdown } from "./Menu.js";
@@ -26,7 +26,7 @@ const ScriptScene = memo(function ScriptScene({ scene, on, onSelect }: { scene: 
   );
 });
 
-export function Step1({ studio, selectedId, onSelect, onRunAll, usable, onCharacters }: { studio: Studio; selectedId?: string; onSelect: (id: string) => void; onRunAll: (mode: "live" | "mock") => void; usable: boolean; onCharacters?: () => void }) {
+export function Step1({ studio, selectedId, onSelect, onRunAll, usable, onCharacters, onWriteScript }: { studio: Studio; selectedId?: string; onSelect: (id: string) => void; onRunAll: (mode: "live" | "mock") => void; usable: boolean; onCharacters?: () => void; onWriteScript?: () => void }) {
   const [confirm, setConfirm] = useState<{ mode: ChunkMode; seconds: number } | null>(null);
   const [newName, setNewName] = useState("");
   const page = useRef<HTMLDivElement>(null);
@@ -112,10 +112,13 @@ export function Step1({ studio, selectedId, onSelect, onRunAll, usable, onCharac
       <div className="card scr">
         <div className="h">
           <span><ScrollText size={15} /> Kịch bản gốc
-            <small className="h-sub" data-testid="script-source-sub">Lời thoại từ file SRT, dùng để tạo prompt và ảnh</small>
+            <small className="h-sub" data-testid="script-source-sub">{studio.typedScript ? "Cảnh chia từ kịch bản bạn viết, dùng để tạo prompt và ảnh" : "Lời thoại từ file SRT, dùng để tạo prompt và ảnh"}</small>
             <em className={`st${running ? " think" : ""}`}><b className="sa">Cảnh {String(index + 1).padStart(2, "0")} / {studio.scenes.length}</b><b className="sb">{studio.label}</b></em>
           </span>
-          <span className="h-note">{studio.fileName}</span>
+          <span className="h-r">
+            <span className="h-note">{studio.fileName}</span>
+            {onWriteScript ? <button className="mini" type="button" onClick={onWriteScript} data-testid="script-edit" title="Mở kịch bản dạng văn bản để gõ, dán hoặc sửa rồi chia lại cảnh"><PenLine size={13} /> Sửa kịch bản</button> : null}
+          </span>
         </div>
         {studio.warnings.length ? <div className="warns">{studio.warnings.slice(0, 3).map((item) => <span key={item}>{item}</span>)}</div> : null}
         <div className="page" ref={page}>

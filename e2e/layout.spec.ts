@@ -20,7 +20,7 @@ for (const width of [1024, 1280, 1440]) {
     await page.goto("/");
     await page.evaluate(() => localStorage.clear());
     await page.reload();
-    await page.locator(".dz-sample").click();
+    await page.locator('input[accept=".srt,.txt"]').setInputFiles("public/samples/nha-ben-song-20.srt");
     await expect.poll(async () => page.locator("#list .scene").count(), { timeout: 30_000 }).toBeGreaterThan(3);
     await page.locator('nav.steps button[data-s="1"]').click();
 
@@ -58,7 +58,7 @@ for (const [width, height] of [[390, 844], [412, 915]] as const) {
     await page.goto("/");
     await page.evaluate(() => localStorage.clear());
     await page.reload();
-    await page.locator(".dz-sample").click();
+    await page.locator('input[accept=".srt,.txt"]').setInputFiles("public/samples/nha-ben-song-20.srt");
     await expect.poll(async () => page.locator("#list .scene").count(), { timeout: 30_000 }).toBeGreaterThan(3);
     for (const step of ["1", "2", "3"]) {
       await page.locator(`nav.steps button[data-s="${step}"]`).click();

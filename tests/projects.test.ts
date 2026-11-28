@@ -108,3 +108,23 @@ describe("API /api/projects", () => {
     expect((await call(`/api/projects/${other.id}/x`, { method: "POST" })).status).toBe(405);
   });
 });
+
+describe("dự án: kịch bản tự viết", () => {
+  it("lưu, đọc qua API, nhân bản chép cả kịch bản, chuỗi rỗng thì xoá, xoá dự án xoá file", async () => {
+    const store = new ProjectStore(temp());
+    const made = store.create({ name: "Viết tay", script: "Câu một. Câu hai." });
+    if ("error" in made) throw new Error(made.error);
+    expect(made.hasScript).toBe(true);
+    const call = (path: string, init?: RequestInit) => handleProjectsApi(new Request(`http://x${path}`, init), store);
+    expect(await (await call(`/api/projects/${made.id}/script`)).json()).toEqual({ text: "Câu một. Câu hai." });
+    const copy = store.duplicate(made.id);
+    if (!copy || "error" in copy) throw new Error("copy");
+    expect(store.script(copy.id)).toBe("Câu một. Câu hai.");
+    await call(`/api/projects/${made.id}`, { method: "PATCH", body: JSON.stringify({ script: "  " }) });
+    expect(store.get(made.id)?.hasScript).toBe(false);
+    expect(await (await call(`/api/projects/${made.id}/script`)).json()).toEqual({ text: "" });
+    expect(store.update(copy.id, { script: "x".repeat(4_000_001) })).toBeUndefined();
+    store.remove(copy.id);
+    expect(store.script(copy.id)).toBeNull();
+  });
+});

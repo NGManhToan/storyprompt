@@ -26,11 +26,9 @@ export const mockModel: ModelFn = async ({ contents }) => {
       { functionCall: { name: "propose_prompt_edits", args: { summary: "Đổi khung hình sang cảnh rộng", edits: rows.map((row) => ({ scene_id: row.scene_id, prompt: retouch(row.prompt) })) } } },
     ]);
   }
-  if (answered?.name === "propose_shot_breakdown" || answered?.name === "open_script_writer") return reply([{ text: "Xem thẻ bên dưới nhé." }]);
+  if (answered?.name === "open_script_writer") return reply([{ text: "Xem thẻ bên dưới nhé." }]);
   if (answered) return reply([{ text: "Xong." }]);
 
-  const shots = /phân cảnh\s*(\d+)(?:\s*(?:-|–|đến|tới)\s*(\d+))?(?:.*?(\d)\s*shot)?/.exec(text);
-  if (shots) return reply([{ functionCall: { name: "propose_shot_breakdown", args: { from: shots[1], to: shots[2] ?? shots[1], ...(shots[3] ? { count: Number(shots[3]) } : {}) } } }]);
   if (/viết kịch bản|kịch bản mới/.test(text)) return reply([{ functionCall: { name: "open_script_writer", args: { action: "write", topic: "The Thanksgiving Living Room and The Eighty-Four-Month Luxury Loan", content_focus: userText } } }]);
   if (/sửa phát âm/.test(text)) return reply([{ functionCall: { name: "open_script_writer", args: { action: "phonetics" } } }]);
   const redo = /làm lại ảnh cảnh\s*(\d+)/.exec(text);

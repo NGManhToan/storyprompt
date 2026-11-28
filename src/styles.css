@@ -213,7 +213,7 @@ kbd { font: 500 11px var(--mono); padding: 2px 6px; border-radius: 6px; backgrou
 .stage { position: relative; min-width: 0; min-height: 0; }
 .view { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-height: 0; animation: viewin .5s var(--ease) both; }
 @keyframes viewin { from { opacity: 0; transform: scale(.985) translateY(8px); filter: blur(6px); } }
-.v2 { grid-template-rows: minmax(160px, 1fr) auto auto; }
+.v2 { grid-template-rows: auto minmax(160px, 1fr) auto auto; }
 .v1 { grid-template-rows: auto minmax(0, 1fr); }
 .v3 { grid-template-rows: minmax(0, 1fr); }
 .v0 { place-items: center; }
@@ -556,7 +556,7 @@ dialog { border: 0; color: var(--ink); }
   .side { max-height: 300px; }
   .stage { min-height: 70vh; }
   .view { position: relative; inset: auto; }
-  .v2 { grid-template-rows: 260px auto auto; }
+  .v2 { grid-template-rows: auto 260px auto auto; }
   .lower { grid-template-columns: minmax(0, 1fr); max-height: none; }
   .lower > .card { min-height: 260px; }
   .v1, .v3 { min-height: 70vh; }
@@ -772,7 +772,7 @@ body.dark .job-notice.run { background: #17254a; color: #a9c1ff; }
 .share-copy { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .head-actions .share-chip { min-height: 0; height: 32px; padding: 0 4px 0 10px; border: 0; border-radius: 10px; background: var(--s2); box-shadow: inset 0 0 0 1px var(--line); gap: 6px; font-size: 12px; flex-shrink: 0; }
 .head-actions .share-chip .share-copy { height: 24px; width: 24px; padding: 0; justify-content: center; border-radius: 7px; min-height: 0; }
-.allbar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; margin-bottom: 12px; border-radius: 14px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; }
+.allbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 8px 10px 8px 14px; border-radius: 14px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; }
 .allbar .all-info { flex: 1; min-width: 0; color: var(--ink2); }
 .allbar .all-info b { color: var(--ink); }
 .allbar .all-prog { flex: 1; max-width: 260px; height: 6px; border-radius: 99px; background: var(--s3); overflow: hidden; }

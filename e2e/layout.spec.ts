@@ -49,3 +49,26 @@ for (const width of [1024, 1280, 1440]) {
     await expect(page.locator("#list")).toBeVisible();
   });
 }
+
+for (const [width, height] of [[390, 844], [412, 915]] as const) {
+  test(`điện thoại ${width}px: không tràn ngang, nút đủ lớn để chạm`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, baseURL: test.info().project.use.baseURL });
+    const page = await context.newPage();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.locator(".dz-sample").click();
+    await expect.poll(async () => page.locator("#list .scene").count(), { timeout: 30_000 }).toBeGreaterThan(3);
+    for (const step of ["1", "2", "3"]) {
+      await page.locator(`nav.steps button[data-s="${step}"]`).click();
+      await page.waitForTimeout(300);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      const small = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".top button, nav.steps button, .tacts button, .h-r button")]
+        .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 36; })
+        .map((el) => el.getAttribute("aria-label") || el.textContent?.trim()));
+      expect(small, `bước ${step}`).toEqual([]);
+    }
+    await context.close();
+  });
+}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Send, ShieldCheck, Sparkles, Wand2, X } from "lucide-react";
-import type { AssistantReply, AssistantSnapshot, AssistantStats, EditItem, EditProposal, Proposal, QaProposal, RedoProposal, RunProposal } from "../core/assistantTypes.js";
+import type { AssistantReply, AssistantSnapshot, AssistantStats, EditItem, EditProposal, Proposal, QaProposal, RedoProposal, RunProposal, ScriptProposal } from "../core/assistantTypes.js";
+import { ShotsEditor } from "./ShotsEditor.js";
 import { eqName } from "../core/cast.js";
 import { composeFlowPrompt, DEFAULT_CHARACTERS, referencesFor } from "../core/flow.js";
 import { diffWords, QA_LABEL, scanPrompts } from "../core/qa.js";
@@ -18,6 +19,8 @@ const EXAMPLES = [
   "Cảnh 40 đến 60 đổi sang ánh đèn bàn ấm",
   "Làm lại ảnh cảnh 12 cho góc rộng hơn",
   "Tạo prompt rồi tạo ảnh luôn, nhân vật You và Derek",
+  "Phân cảnh 10 đến 12 thành 3 shot",
+  "Viết kịch bản mới về hàng xóm khoe thuyền mua trả góp",
 ];
 
 const storeKey = (project: string) => `storyprompt.assistant.${project || "none"}`;
@@ -46,7 +49,7 @@ function Issues({ issues }: { issues: EditItem["issues"] }) {
   );
 }
 
-export function AssistantPanel({ studio, flow, flowInputs, onClose }: { studio: Studio; flow: FlowHook; flowInputs: FlowInput[]; onClose: () => void }) {
+export function AssistantPanel({ studio, flow, flowInputs, onClose, onOpenScript }: { studio: Studio; flow: FlowHook; flowInputs: FlowInput[]; onClose: () => void; onOpenScript?: (proposal: ScriptProposal) => void }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [cards, setCards] = useState<Record<string, CardState>>({});
   const [input, setInput] = useState("");
@@ -106,10 +109,6 @@ export function AssistantPanel({ studio, flow, flowInputs, onClose }: { studio: 
   async function send(text: string) {
     const command = text.trim();
     if (!command || busy) return;
-    if (!studio.scenes.length) {
-      push({ role: "assistant", text: "Mở một tệp SRT trước đã nhé, rồi mình mới làm được.", error: true });
-      return;
-    }
     const history = [...messages.filter((item) => !item.error).map((item) => ({ role: item.role, text: item.text })), { role: "user" as const, text: command }];
     push({ role: "user", text: command });
     setInput("");
@@ -256,6 +255,10 @@ export function AssistantPanel({ studio, flow, flowInputs, onClose }: { studio: 
                 onRedo={() => void confirmRedo(proposal as RedoProposal)}
                 onQuickFix={() => quickFixCard(proposal as QaProposal)}
                 onAskFix={(ids) => void send(`Sửa các cảnh lỗi sau theo đúng quy tắc prompt: ${ids.join(", ")}`)}
+                onOpenScript={(item) => {
+                  setCard(item.id, { state: "done", note: "Đã mở xưởng Kịch bản." });
+                  onOpenScript?.(item);
+                }}
               />
             ))}
           </div>
@@ -284,6 +287,7 @@ function ProposalCard(props: {
   onRedo: () => void;
   onQuickFix: () => void;
   onAskFix: (ids: string[]) => void;
+  onOpenScript: (proposal: ScriptProposal) => void;
 }) {
   const { proposal, card } = props;
   const closed = card.state !== "open";
@@ -314,6 +318,35 @@ function ProposalCard(props: {
     );
   }
   if (proposal.kind === "fullRun") return <RunCard {...props} proposal={proposal} closed={closed} status={status} />;
+  if (proposal.kind === "shots") {
+    return (
+      <div className="card shots" data-testid="shots-card">
+        <b>Phân cảnh 2–4 shot: {proposal.sceneIds.length} cảnh ({proposal.sceneIds[0]}{proposal.sceneIds.length > 1 ? `–${proposal.sceneIds[proposal.sceneIds.length - 1]}` : ""})</b>
+        <p className="card-sub">Ước tính {proposal.estimatedImages} shot → khi tạo ảnh sẽ thêm khoảng {proposal.estimatedImages - proposal.currentImages} ảnh Flow.</p>
+        {card.state === "dismissed" ? status : <ShotsEditor studio={props.studio} sceneIds={proposal.sceneIds} initialCount={proposal.count} />}
+        {card.state === "open" ? <div className="card-actions"><button type="button" onClick={props.onDismiss}>Bỏ qua</button></div> : null}
+      </div>
+    );
+  }
+  if (proposal.kind === "script") {
+    const label = proposal.action === "write" ? "Mở và viết kịch bản (2 phần)" : proposal.action === "expand" ? "Mở và mở rộng lên 3.000–4.000 từ" : "Mở và sửa phát âm (miễn phí)";
+    return (
+      <div className="card script" data-testid="script-card">
+        <b>Xưởng Kịch bản</b>
+        {proposal.topic ? <p className="card-sub">Topic: {proposal.topic}</p> : null}
+        {proposal.contentFocus ? <p className="card-sub">Content_Focus: {proposal.contentFocus.slice(0, 240)}{proposal.contentFocus.length > 240 ? "…" : ""}</p> : null}
+        {proposal.note ? <p className="card-sub">{proposal.note}</p> : null}
+        {proposal.action !== "phonetics" ? <p className="card-cost">Dùng Gemini miễn phí (khoảng 2 lượt gọi), không tốn lượt Flow.</p> : null}
+        {status}
+        {!closed ? (
+          <div className="card-actions">
+            <button className="primary" type="button" onClick={() => props.onOpenScript(proposal)}>{label}</button>
+            <button type="button" onClick={props.onDismiss}>Bỏ qua</button>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
   return (
     <div className="card redo" data-testid="redo-card">
       <b>Làm lại ảnh cảnh {proposal.sceneId}</b>

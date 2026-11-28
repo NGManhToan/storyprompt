@@ -16,6 +16,7 @@ import { listenHost, readPublicLinkFile } from "./src/server/publicLink.js";
 import { MockFlowDriver } from "./src/server/flow/mockDriver.js";
 import { handleAssistantApi, isAssistantPath } from "./src/server/assistant/api.js";
 import { AssistantRuns, handleAssistantRuns, isAssistantRunPath } from "./src/server/assistant/runs.js";
+import { handleScriptApi, isScriptPath } from "./src/server/script/api.js";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 loadEnvFiles(root);
@@ -137,20 +138,44 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (url.startsWith("/api")) {
-      const body = req.method === "GET" || req.method === "HEAD" || req.method === "DELETE" ? undefined : await readBody(req, isJobsPath(url.split("?")[0]) ? 12_000_000 : isAssistantPath(url.split("?")[0]) ? 6_000_000 : 2_000_000);
+      const body = req.method === "GET" || req.method === "HEAD" || req.method === "DELETE" ? undefined : await readBody(req, isJobsPath(url.split("?")[0]) ? 12_000_000 : isAssistantPath(url.split("?")[0]) ? 6_000_000 : isScriptPath(url.split("?")[0]) ? 4_000_000 : 2_000_000);
       const headers = new Headers();
       for (const [key, value] of Object.entries(req.headers)) {
         if (typeof value === "string") headers.set(key, value);
         else if (Array.isArray(value)) headers.set(key, value.join(", "));
       }
+      // Huỷ lượt gọi Gemini khi trình duyệt đóng kết nối (dừng viết kịch bản giữa chừng).
+      const abort = new AbortController();
+      res.on("close", () => {
+        if (!res.writableEnded) abort.abort();
+      });
       const request = new Request(`http://${req.headers.host ?? "localhost"}${url}`, {
         method: req.method,
         headers,
         body: body ? new Uint8Array(body) : undefined,
+        signal: abort.signal,
       });
       const path = url.split("?")[0];
-      const response = isJobsPath(path) ? await handleJobsApi(request, jobs) : isAssistantPath(path) ? await handleAssistantApi(request, { env: process.env, usage }) : await handleApi(request);
+      const response = isJobsPath(path)
+        ? await handleJobsApi(request, jobs)
+        : isAssistantPath(path)
+          ? await handleAssistantApi(request, { env: process.env, usage })
+          : isScriptPath(path)
+            ? await handleScriptApi(request, { env: process.env, usage, dataDir: jobsDir })
+            : await handleApi(request);
       send(res, response);
+      if (response.body && (response.headers.get("content-type") ?? "").startsWith("text/event-stream")) {
+        // Kịch bản stream từng đoạn chữ (SSE): đẩy ngay, không gom.
+        res.flushHeaders();
+        const reader = response.body.getReader();
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          res.write(Buffer.from(value));
+        }
+        res.end();
+        return;
+      }
       res.end(Buffer.from(await response.arrayBuffer()));
       return;
     }

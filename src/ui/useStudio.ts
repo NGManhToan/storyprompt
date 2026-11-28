@@ -9,7 +9,7 @@ import type { Checkpoint } from "../core/pipeline.js";
 import { runPipeline } from "../core/pipeline.js";
 import { createAbortableSleep, utcDay } from "../core/scheduler.js";
 import { parseSrt } from "../core/srt.js";
-import type { RequestLog, RunReport, Scene, SceneResult, StoryBible } from "../core/types.js";
+import type { RequestLog, RunReport, Scene, SceneResult, SceneShot, StoryBible } from "../core/types.js";
 import { emptyResult, hashString } from "../core/types.js";
 import { pickAnchor } from "../core/providers/mock.js";
 import { validateDraft, visualKey } from "../core/validators.js";
@@ -667,6 +667,30 @@ export function useStudio() {
     return stored;
   }
 
+  /** Lưu phân cảnh 2–4 shot (null = bỏ phân cảnh, quay về 1 ảnh/cảnh). */
+  async function applyShots(map: Record<string, SceneShot[] | null>) {
+    const ids = Object.keys(map);
+    if (!ids.length) return false;
+    const updated = results.map((row) => {
+      if (!(row.sceneId in map)) return row;
+      const shots = map[row.sceneId];
+      const next: SceneResult = { ...row };
+      if (shots && shots.length >= 2) next.shots = shots.map((shot) => ({ prompt: shot.prompt, visibleCast: shot.visibleCast, cameraAngle: shot.cameraAngle }));
+      else delete next.shots;
+      return next;
+    });
+    setResults(updated);
+    const stored = await saveCheckpoint({ id: project, fileName, savedAt: Date.now(), scenes, knownNames, bible: bible ?? undefined, results: updated, logs, report: report ?? undefined, masterScript: masterScript || undefined });
+    setToast(stored ? `Đã lưu phân cảnh ${ids.length} cảnh` : "Không lưu được bản nháp");
+    return stored;
+  }
+
+  /** Mở kịch bản đã viết như một file SRT (đường "Chuyển kịch bản thành cảnh"), kèm kịch bản gốc làm MASTER_SCRIPT. */
+  async function ingestScript(name: string, srt: string, master: string) {
+    await ingest(name.endsWith(".srt") ? name : `${name}.srt`, srt);
+    setMasterScript(master.slice(0, 60_000));
+  }
+
   /** Body tạo job prompt ở server (giống nút Chạy), dùng cho lệnh "chạy hết" của trợ lý. */
   function jobSpec() {
     return {
@@ -770,6 +794,8 @@ export function useStudio() {
     stop,
     saveEdit,
     applyEdits,
+    applyShots,
+    ingestScript,
     jobSpec,
     jobKeys,
     jobSettings,

@@ -1,9 +1,8 @@
 import type { AssistantSnapshot, ChatTurn } from "../../core/assistantTypes.js";
 import { ProviderError } from "../../core/errors.js";
-import { DEFAULT_LIMITS } from "../../core/laneLimits.js";
 import { resolveGeminiModels } from "../../core/providers/gemini.js";
-import { createScheduler } from "../../core/scheduler.js";
 import type { UsageStore } from "../jobLanes.js";
+import { sharedLimiter } from "../geminiLimiter.js";
 import { runAssistant, type Limiter } from "./agent.js";
 import { geminiModelFn, type ModelFn } from "./model.js";
 import { mockModel } from "./mockModel.js";
@@ -82,7 +81,7 @@ export type AssistantOptions = {
   model?: ModelFn;
 };
 
-function browserGeminiKey(raw: unknown): string {
+export function browserGeminiKey(raw: unknown): string {
   if (!Array.isArray(raw)) return "";
   for (const item of raw.slice(0, 40)) {
     const row = (item ?? {}) as Record<string, unknown>;
@@ -106,25 +105,10 @@ function pickModel(options: AssistantOptions, body: Record<string, unknown>): { 
   return null;
 }
 
-/** Dùng chung hạn mức Gemini của app (RPM/TPM/RPD free, bộ đếm ngày ghi đĩa cùng các lượt chạy nền). */
+/** Dùng chung hạn mức Gemini của app (một bộ hẹn giờ mỗi khóa cho cả tiến trình, bộ đếm ngày chung usage.json). */
 function limiterFor(options: AssistantOptions, usageKey: string, settings: Record<string, unknown>): Limiter {
-  const day = options.usage.load(usageKey);
-  const n = (key: string, fallback: number) => (typeof settings[key] === "number" && (settings[key] as number) > 0 ? (settings[key] as number) : fallback);
-  const scheduler = createScheduler({
-    rpm: n("rpm", DEFAULT_LIMITS.gemini.rpm),
-    tpm: n("tpm", DEFAULT_LIMITS.gemini.tpm),
-    rpd: n("rpd", DEFAULT_LIMITS.gemini.rpd),
-    tpmInputOnly: true,
-    dayKey: day.dayKey,
-    dayCount: day.count,
-    onUsage: (next) => options.usage.save(usageKey, next),
-  });
-  return {
-    acquire: async (input) => {
-      const lease = await scheduler.acquire({ input, output: 2_000 });
-      return { reconcile: (actualInput, output) => lease.reconcile(actualInput + output, output) };
-    },
-  };
+  const n = (key: string) => (typeof settings[key] === "number" && (settings[key] as number) > 0 ? (settings[key] as number) : undefined);
+  return sharedLimiter(options.usage, usageKey, { rpm: n("rpm"), tpm: n("tpm"), rpd: n("rpd") });
 }
 
 // Một lệnh chạy một lúc là đủ (tránh dồn request Gemini free).

@@ -2,6 +2,7 @@ import type { AssistantReply, AssistantSnapshot, ChatTurn, EditItem, Proposal } 
 import { eqName } from "../../core/cast.js";
 import { DEFAULT_CHARACTERS } from "../../core/flow.js";
 import { SYSTEM_SCENES } from "../../core/prompts.js";
+import { autoShotCount } from "../../core/script/shots.js";
 import { checkPrompt, inRange, scanPrompts } from "../../core/qa.js";
 import type { Scene, SceneResult } from "../../core/types.js";
 import { emptyResult } from "../../core/types.js";
@@ -87,6 +88,35 @@ export const TOOLS: FunctionDecl[] = [
       required: ["scene_id", "prompt", "instruction"],
     },
   },
+  {
+    name: "propose_shot_breakdown",
+    description:
+      "Propose splitting scenes into 2-4 consecutive still shots each (storyboard 'Phân cảnh 2-4 Shots'). Each shot becomes its own Flow image, so this ADDS Flow images; the user sees the count and confirms. The shots are written after the user presses the button in the card, not by you.",
+    parameters: {
+      type: "object",
+      properties: {
+        from: { type: "string", description: "First scene id." },
+        to: { type: "string", description: "Last scene id (inclusive). Max 40 scenes." },
+        count: { type: "integer", description: "Shots per scene: 2, 3 or 4. Omit for automatic (by source length)." },
+      },
+      required: ["from"],
+    },
+  },
+  {
+    name: "open_script_writer",
+    description:
+      "Open the 'Kịch bản' workspace (English long-form POV Finance narration script, 3,000-4,000 words in 2 parts) with Topic and Content_Focus filled in, and run one action there after the user confirms: write = generate both parts, expand = Critical Expansion of the current script, phonetics = fix TTS pronunciation (free, no AI).",
+    parameters: {
+      type: "object",
+      properties: {
+        action: { type: "string", enum: ["write", "expand", "phonetics"] },
+        topic: { type: "string", description: "English topic line (for write)." },
+        content_focus: { type: "string", description: "Story content focus (for write), may be Vietnamese." },
+        note: { type: "string", description: "Short Vietnamese note for the card." },
+      },
+      required: ["action"],
+    },
+  },
 ];
 
 export function systemPrompt(snapshot: AssistantSnapshot): string {
@@ -99,6 +129,8 @@ Bạn chỉ hành động qua các hàm. Quy tắc:
 - Rà lỗi: gọi qa_scan. Nếu người dùng muốn sửa lỗi, đọc cảnh lỗi bằng find_scenes rồi propose_prompt_edits.
 - "Tạo prompt rồi tạo ảnh", "chạy hết", "làm từ đầu đến cuối": gọi propose_full_run với nhân vật được nhắc.
 - "Làm lại ảnh cảnh N ...": find_scenes cho cảnh đó, rồi propose_redo_image với prompt đã sửa.
+- "Phân cảnh", "tách cảnh thành 2-4 shot/góc máy": gọi propose_shot_breakdown (from/to, count nếu người dùng nói số shot).
+- Viết kịch bản lời đọc mới, mở rộng kịch bản, sửa phát âm cho máy đọc: gọi open_script_writer.
 - Không có hàm nào để chạy tiếp job ảnh đang tạm dừng: nếu được hỏi, bảo người dùng tự bấm "Chạy tiếp" trong bảng Tạo ảnh khi Flow hết cảnh báo.
 - Yêu cầu đổi quần áo/ngoại hình: theo quy ước Prompt Ảnh @You, trang phục do ảnh mẫu quyết định. Vẫn đề xuất nếu người dùng muốn, nhưng nói rõ là lệch quy ước (app sẽ cảnh báo) và gợi ý dùng ảnh mẫu khác.
 - Không bịa số cảnh. Số cảnh hợp lệ: ${ids[0] ?? "(chưa có)"} đến ${ids[ids.length - 1] ?? "(chưa có)"} (${ids.length} cảnh, ${withPrompt} cảnh đã có prompt).
@@ -248,7 +280,34 @@ function proposeRedo(ctx: Ctx, args: Record<string, unknown>) {
   return { shown_to_user: true, flow_images: 1, waiting_for: "user confirms" };
 }
 
-const ACTIONS = new Set(["propose_prompt_edits", "propose_full_run", "propose_redo_image"]);
+function proposeShots(ctx: Ctx, args: Record<string, unknown>) {
+  const from = canon(ctx, args.from);
+  const to = canon(ctx, args.to ?? args.from) ?? from;
+  if (!from || !to) return { error: "Số cảnh không hợp lệ." };
+  const start = ctx.ids.indexOf(from);
+  const end = ctx.ids.indexOf(to);
+  const ids = ctx.ids.slice(Math.min(start, end), Math.max(start, end) + 1);
+  const sceneIds = ids.slice(0, 40);
+  const count = args.count === 2 || args.count === 3 || args.count === 4 ? (args.count as 2 | 3 | 4) : "auto";
+  const estimatedImages = sceneIds.reduce((sum, id) => sum + (count === "auto" ? autoShotCount(ctx.scenes.find((scene) => scene.sceneId === id)?.source ?? "") : count), 0);
+  ctx.proposals.push({ kind: "shots", id: ctx.newId(), sceneIds, count, estimatedImages, currentImages: sceneIds.length });
+  return { shown_to_user: true, scenes: sceneIds.length, flow_images_after: estimatedImages, dropped_over_limit: Math.max(0, ids.length - sceneIds.length), waiting_for: "user confirms" };
+}
+
+function openScript(ctx: Ctx, args: Record<string, unknown>) {
+  const action = args.action === "expand" || args.action === "phonetics" ? args.action : "write";
+  ctx.proposals.push({
+    kind: "script",
+    id: ctx.newId(),
+    action,
+    topic: typeof args.topic === "string" ? args.topic.slice(0, 500) : "",
+    contentFocus: typeof args.content_focus === "string" ? args.content_focus.slice(0, 6_000) : "",
+    note: typeof args.note === "string" ? args.note.slice(0, 300) : "",
+  });
+  return { shown_to_user: true, waiting_for: "user confirms" };
+}
+
+const ACTIONS = new Set(["propose_prompt_edits", "propose_full_run", "propose_redo_image", "propose_shot_breakdown", "open_script_writer"]);
 
 function execute(ctx: Ctx, name: string, args: Record<string, unknown>): Record<string, unknown> {
   switch (name) {
@@ -262,6 +321,10 @@ function execute(ctx: Ctx, name: string, args: Record<string, unknown>): Record<
       return proposeFullRun(ctx, args);
     case "propose_redo_image":
       return proposeRedo(ctx, args);
+    case "propose_shot_breakdown":
+      return proposeShots(ctx, args);
+    case "open_script_writer":
+      return openScript(ctx, args);
     default:
       return { error: `Không có hàm ${name}.` };
   }
@@ -273,6 +336,8 @@ function fallbackReply(proposals: Proposal[]): string {
     .map((item) => {
       if (item.kind === "edits") return `Mình đề xuất sửa ${item.edits.length} cảnh. Xem thay đổi rồi bấm "Áp dụng" nếu ổn.`;
       if (item.kind === "fullRun") return `Mình đã chuẩn bị chạy hết ${item.totalScenes} cảnh (tạo ${item.imageCount} ảnh). Bấm "Xác nhận" để bắt đầu.`;
+      if (item.kind === "shots") return `Mình chuẩn bị phân cảnh ${item.sceneIds.length} cảnh thành khoảng ${item.estimatedImages} shot (thêm khoảng ${item.estimatedImages - item.currentImages} ảnh Flow khi tạo ảnh). Bấm nút trong thẻ để tạo shot.`;
+      if (item.kind === "script") return item.action === "write" ? "Mình mở xưởng Kịch bản với chủ đề điền sẵn. Bấm \"Mở và viết\" để bắt đầu." : item.action === "expand" ? "Bấm nút trong thẻ để mở rộng kịch bản lên 3.000–4.000 từ." : "Bấm nút trong thẻ để sửa phát âm cho máy đọc (miễn phí).";
       if (item.kind === "redo") return `Mình đề xuất làm lại ảnh cảnh ${item.sceneId} (tốn 1 lượt Flow). Bấm "Xác nhận" nếu ổn.`;
       return item.report.issueCount ? `Rà ${item.report.checked} cảnh: ${item.report.scenes.length} cảnh có lỗi (${item.report.issueCount} lỗi).` : `Rà ${item.report.checked} cảnh: không thấy lỗi.`;
     })

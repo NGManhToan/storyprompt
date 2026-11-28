@@ -146,7 +146,11 @@ export type SceneResult = {
   visualAction?: string;
   model?: string;
   lane?: ProviderLane;
+  /** Phân cảnh 2–4 shot: khi có, Flow tạo một ảnh cho mỗi shot thay cho ảnh của cả cảnh. */
+  shots?: SceneShot[];
 };
+
+export type SceneShot = { prompt: string; visibleCast: string[]; cameraAngle?: string };
 
 export type RequestLog = {
   id: string;

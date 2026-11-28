@@ -28,12 +28,16 @@ import {
   History,
   Image as ImageIcon,
   RefreshCw,
+  Layers,
+  ScrollText,
 } from "lucide-react";
 import type { SceneResult } from "../core/types.js";
 import { composeFlowPrompt, FLOW_STYLE_FOOTER, referencesFor } from "../core/flow.js";
 import { flowScenes } from "../core/export.js";
 import { FlowPanel } from "./FlowPanel.js";
 import { AssistantPanel } from "./AssistantPanel.js";
+import { ScriptStudio, type ScriptLaunch } from "./ScriptStudio.js";
+import { ShotsEditor } from "./ShotsEditor.js";
 import { imageUrl, useFlow, type FlowHook } from "./useFlow.js";
 import { formatElapsed } from "./useStudio.js";
 import { KeyManager } from "./KeyManager.js";
@@ -99,6 +103,8 @@ export function App() {
   const flow = useFlow(studio.project);
   const [flowOpen, setFlowOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [scriptOpen, setScriptOpen] = useState(false);
+  const [scriptLaunch, setScriptLaunch] = useState<ScriptLaunch | null>(null);
 
   useEffect(() => {
     document.body.classList.toggle("dark", studio.theme === "dark");
@@ -279,7 +285,10 @@ export function App() {
               </div>
             ) : null}
           </div>
-          <button type="button" title="Ra lệnh cho AI: sửa hàng loạt, rà lỗi, chạy hết" disabled={!studio.scenes.length} onClick={() => setAssistantOpen(true)} data-testid="assistant-open">
+          <button type="button" title="Viết kịch bản 3.000–4.000 từ (2 phần), sửa phát âm, tìm & thay, chuyển thành cảnh" onClick={() => setScriptOpen(true)} data-testid="script-open">
+            <ScrollText size={14} /> Kịch bản
+          </button>
+          <button type="button" title="Ra lệnh cho AI: sửa hàng loạt, rà lỗi, chạy hết, phân cảnh, viết kịch bản" onClick={() => setAssistantOpen(true)} data-testid="assistant-open">
             <Sparkles size={14} /> Trợ lý AI
           </button>
           <button type="button" title="Tạo ảnh bằng Google Flow (chạy nền)" disabled={!usable && !flow.summary} onClick={() => setFlowOpen(true)} data-testid="flow-open">
@@ -401,6 +410,7 @@ export function App() {
               onRemoveImage={(index) => removeImage(selected.sceneId, index)}
               flow={flow}
               flowInput={flowInputs.find((item) => item.sceneId === selected.sceneId)}
+              shotInputs={flowInputs.filter((item) => item.sceneId.startsWith(`${selected.sceneId}-s`))}
               confirmClear={confirmClear}
               setConfirmClear={setConfirmClear}
             />
@@ -410,7 +420,8 @@ export function App() {
       <input ref={imageRef} type="file" accept="image/*" multiple onChange={(event) => { if (event.target.files && selected) void addImages(selected.sceneId, [...event.target.files]); event.target.value = ""; }} />
       <div id="toast" role="status" style={{ display: notice || studio.toast || studio.error ? "block" : "none" }}>{studio.error || notice || studio.toast}</div>
       {studio.historyOpen ? <HistoryDialog studio={studio} /> : null}
-      {assistantOpen ? <AssistantPanel studio={studio} flow={flow} flowInputs={flowInputs} onClose={() => setAssistantOpen(false)} /> : null}
+      {assistantOpen ? <AssistantPanel studio={studio} flow={flow} flowInputs={flowInputs} onClose={() => setAssistantOpen(false)} onOpenScript={(item) => { setScriptLaunch({ action: item.action, topic: item.topic, contentFocus: item.contentFocus, note: item.note, nonce: Date.now() }); setAssistantOpen(false); setScriptOpen(true); }} /> : null}
+      {scriptOpen ? <ScriptStudio studio={studio} launch={scriptLaunch} onClose={() => setScriptOpen(false)} /> : null}
       {flowOpen ? <FlowPanel flow={flow} scenes={flowInputs} names={studio.knownNames} label={studio.fileName || "StoryPrompt"} onClose={() => setFlowOpen(false)} /> : null}
       {reportOpen ? <ReportDialog studio={studio} counts={counts} onClose={() => setReportOpen(false)} /> : null}
       {studio.settingsOpen ? <SettingsDrawer studio={studio} onClose={() => studio.setSettingsOpen(false)} /> : null}
@@ -426,7 +437,7 @@ export function App() {
 }
 
 function SceneWorkspace({
-  studio, sceneId, title, source, timeRange, index, total, result, images, prompt, onPrompt, onPrev, onNext, onCopy, onSaved, onAddImages, onRemoveImage, confirmClear, setConfirmClear, flow, flowInput,
+  studio, sceneId, title, source, timeRange, index, total, result, images, prompt, onPrompt, onPrev, onNext, onCopy, onSaved, onAddImages, onRemoveImage, confirmClear, setConfirmClear, flow, flowInput, shotInputs = [],
 }: {
   studio: ReturnType<typeof useStudio>;
   sceneId: string;
@@ -449,8 +460,15 @@ function SceneWorkspace({
   setConfirmClear: (value: boolean) => void;
   flow: FlowHook;
   flowInput?: { sceneId: string; prompt: string; references: string[] };
+  shotInputs?: Array<{ sceneId: string; prompt: string; references: string[] }>;
 }) {
   const [photo, setPhoto] = useState(0);
+  const [shotsOpen, setShotsOpen] = useState(false);
+  const [unshot, setUnshot] = useState(false);
+  useEffect(() => {
+    setShotsOpen(false);
+    setUnshot(false);
+  }, [sceneId]);
   const [zoom, setZoom] = useState(false);
   useEffect(() => {
     setPhoto(0);
@@ -528,6 +546,33 @@ function SceneWorkspace({
               <button className="mini" type="button" title="Chép prompt Flow (đã gắn @tên + phong cách)" onClick={() => onCopy(shown || prompt)}>Chép cho Flow</button>
             </div>
             <FlowSceneStrip flow={flow} sceneId={sceneId} input={flowInput} />
+          </article>
+          <article className="card editor shots-card" data-testid="scene-shots">
+            <div className="editor-head">
+              <span className="accent"><Layers /></span>
+              <b>Phân cảnh <span>{result?.shots?.length ? `(${result.shots.length} shot → ${result.shots.length} ảnh Flow)` : "(1 ảnh)"}</span></b>
+              <button className="mini" type="button" disabled={!prompt && !source} onClick={() => setShotsOpen((open) => !open)} data-testid="shots-toggle">{shotsOpen ? "Đóng" : "Phân cảnh (2–4 Shots)"}</button>
+              {result?.shots?.length ? <button className="mini" type="button" onClick={() => setUnshot(true)}>Bỏ phân cảnh</button> : null}
+            </div>
+            {unshot ? (
+              <div className="card-actions confirm">
+                <span>Bỏ {result?.shots?.length} shot, quay về 1 ảnh Flow cho cảnh này?</span>
+                <button className="primary" type="button" onClick={() => { void studio.applyShots({ [sceneId]: null }); setUnshot(false); }}>Bỏ phân cảnh</button>
+                <button type="button" onClick={() => setUnshot(false)}>Giữ lại</button>
+              </div>
+            ) : null}
+            {result?.shots?.length ? (
+              <ol className="shot-list" data-testid="scene-shot-list">
+                {result.shots.map((shot, shotIndex) => (
+                  <li key={shotIndex}>
+                    <small>Shot {shotIndex + 1}/{result.shots!.length}{shot.cameraAngle ? ` · ${shot.cameraAngle}` : ""}{shot.visibleCast.length ? ` · @${shot.visibleCast.join(" @")}` : ""}</small>
+                    <p>{shot.prompt}</p>
+                    <FlowSceneStrip flow={flow} sceneId={`${sceneId}-s${shotIndex + 1}`} input={shotInputs.find((item) => item.sceneId === `${sceneId}-s${shotIndex + 1}`)} />
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+            {shotsOpen ? <ShotsEditor studio={studio} sceneIds={[sceneId]} onApplied={() => setShotsOpen(false)} /> : null}
           </article>
         </div>
         <article className="card gallery" hidden={images.length === 0}>

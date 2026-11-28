@@ -38,6 +38,7 @@ import { formatElapsed } from "./useStudio.js";
 import { KeyManager } from "./KeyManager.js";
 import { loadStills, saveStills } from "./storage.js";
 import { useStudio } from "./useStudio.js";
+import { ShareLink } from "./ShareLink.js";
 
 const STYLES = [
   { id: "flat", label: "2D phẳng (theo ảnh nhân vật)", prefix: "", footer: FLOW_STYLE_FOOTER },
@@ -286,6 +287,7 @@ export function App() {
           </button>
         </div>
       </header>
+      <ShareLink />
       {studio.jobNotice ? (
         <div className={studio.jobNotice.tone === "ok" ? "job-notice ok" : "job-notice warn"} role="status" data-testid="job-notice">
           <b>{studio.jobNotice.text}</b>

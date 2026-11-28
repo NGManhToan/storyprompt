@@ -11,6 +11,9 @@
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "start": "tsx server.ts --production",
     "share": "tsx scripts/share.ts",
+    "start-local": "tsx scripts/start-local.ts",
+    "autostart:install": "tsx scripts/install-autostart.ts",
+    "autostart:uninstall": "tsx scripts/install-autostart.ts --uninstall",
     "bench": "tsx scripts/bench.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"

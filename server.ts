@@ -11,6 +11,7 @@ import { handleFlowApi, isFlowPath } from "./src/server/flow/api.js";
 import { FlowBrowser, hiddenModeFromEnv } from "./src/server/flow/chrome.js";
 import { PlaywrightFlowDriver } from "./src/server/flow/driver.js";
 import { FlowImageManager } from "./src/server/flow/imageJobs.js";
+import { listenHost, readPublicLinkFile } from "./src/server/publicLink.js";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 loadEnvFiles(root);
@@ -92,9 +93,19 @@ async function serveStatic(req: IncomingMessage, res: ServerResponse) {
   createReadStream(file).pipe(res);
 }
 
+const bind = listenHost();
+const publicLinkFile = process.env.STORYPROMPT_PUBLIC_LINK_FILE || join(root, "public-link.txt");
+
 const server = createServer(async (req, res) => {
   try {
     const url = req.url ?? "/";
+    if ((url.split("?")[0] === "/api/share") && (req.method === "GET" || req.method === "HEAD")) {
+      // Chỉ lộ URL công khai, không bao giờ kèm mật khẩu. Ra ngoài thì phải qua cổng đăng nhập.
+      const body = JSON.stringify(readPublicLinkFile(publicLinkFile));
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+      res.end(req.method === "HEAD" ? undefined : body);
+      return;
+    }
     if (url.startsWith("/api") && isFlowPath(url.split("?")[0])) {
       // Điều khiển tài khoản Google của bạn: chỉ nhận lệnh từ chính máy này, không từ máy khác trong wifi.
       const remote = req.socket.remoteAddress ?? "";
@@ -144,6 +155,7 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(port, "0.0.0.0", () => {
-  console.log(`StoryPrompt API http://127.0.0.1:${port}`);
+server.listen(port, bind, () => {
+  const shown = bind === "0.0.0.0" || bind === "::" ? "127.0.0.1" : bind;
+  console.log(`StoryPrompt API http://${shown}:${port} (bind ${bind})`);
 });

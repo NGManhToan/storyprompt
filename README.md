@@ -169,3 +169,16 @@ npm run share        # hoặc nhấp đúp share.cmd
 - Mọi đường dẫn, kể cả `/api/flow`, đều cần đăng nhập khi đi qua link. Truy cập trực tiếp `http://localhost:47230` trên chính máy này vẫn không cần mật khẩu.
 - Cần `cloudflared`: `winget install Cloudflare.cloudflared`.
 - Ai có mật khẩu là điều khiển được tài khoản Google Flow của bạn: đừng chia sẻ.
+
+## Tự chạy khi đăng nhập Windows
+
+Xem hướng dẫn đầy đủ ở [docs/autostart.md](docs/autostart.md).
+
+```
+npm run autostart:install     # hoặc nhấp đúp install-autostart.cmd
+npm run autostart:uninstall   # hoặc nhấp đúp disable-autostart.cmd
+npm run start-local           # chạy ngay, ẩn, không mở trùng
+```
+
+- Lối tắt nằm ở thư mục Startup của tài khoản (không cần quyền admin). Cửa sổ bị ẩn. Chạy trùng thì không mở thêm bản thứ hai.
+- Server chỉ lắng nghe `127.0.0.1:47230`. Máy khác phải vào bằng link công khai (hiện trên thanh trong app và ở `public-link.txt`) rồi nhập mật khẩu. Mật khẩu không hiện trong app.

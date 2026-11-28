@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { isMockResult } from "../core/pipeline.js";
 import {
   BarChart3, Check, ChevronDown, Copy, Download, Ellipsis, FileUp, FlaskConical, LayoutGrid, Moon,
@@ -34,6 +34,30 @@ const STEP_KEY = "storyprompt.step.v1";
 
 type Bucket = "waiting" | "done" | "review";
 type Step = 1 | 2 | 3;
+
+type SceneRowProps = { sceneId: string; label: string; fullTitle: string; time: string; thumb?: string; active: boolean; land: boolean; index: number; status: Bucket; stagesKey: string; onSelect: (id: string) => void };
+
+/** Một dòng trong danh sách cảnh. memo: hỏi trạng thái job/Flow mỗi vài giây không vẽ lại cả 176 dòng. */
+const SceneRow = memo(function SceneRow({ sceneId, label, fullTitle, time, thumb, active, land, index, status, stagesKey, onSelect }: SceneRowProps) {
+  return (
+    <button
+      type="button"
+      className={`scene row${active ? " active" : ""}${land ? " land" : ""}`}
+      style={{ ["--i" as string]: index }}
+      data-status={status}
+      title={`#${sceneId} ${fullTitle}`}
+      aria-current={active ? "true" : undefined}
+      onClick={() => onSelect(sceneId)}
+    >
+      <span className="th">{thumb ? <img src={thumb} alt="" loading="lazy" decoding="async" /> : <span className="mono">{sceneId.slice(-2)}</span>}</span>
+      <span className="tx">
+        <b><span className="mono">{sceneId}</span> {label}</b>
+        <small className="mono">{time}</small>
+      </span>
+      <StageRing stages={stagesKey.split(",") as Parameters<typeof StageRing>[0]["stages"]} />
+    </button>
+  );
+});
 
 function bucket(status?: string): Bucket {
   if (status === "accepted" || status === "edited") return "done";
@@ -605,28 +629,24 @@ export function App() {
                 {visibleScenes.length === 0 ? <p className="list-empty">Không có cảnh phù hợp.</p> : null}
                 {visibleScenes.map((scene, i) => {
                   const row = resultOf.get(scene.sceneId);
-                  const active = scene.sceneId === selected?.sceneId;
-                  const thumb = thumbOf(scene.sceneId);
                   const picCount = (stills[scene.sceneId]?.length ?? 0) + (flowTile(flow, scene.sceneId)?.count ?? 0);
                   const span = sceneSpan(scene);
+                  const stages = stagesOf(scene, row, picCount);
                   return (
-                    <button
+                    <SceneRow
                       key={scene.sceneId}
-                      type="button"
-                      className={`scene row${active ? " active" : ""}${landing && i < 16 ? " land" : ""}`}
-                      style={{ ["--i" as string]: i }}
-                      data-status={bucket(row?.status)}
-                      title={`#${scene.sceneId} ${scene.title}`}
-                      aria-current={active ? "true" : undefined}
-                      onClick={() => setSelectedId(scene.sceneId)}
-                    >
-                      <span className="th">{thumb ? <img src={thumb} alt="" /> : <span className="mono">{scene.sceneId.slice(-2)}</span>}</span>
-                      <span className="tx">
-                        <b><span className="mono">{scene.sceneId}</span> {scene.cutReason || scene.title}</b>
-                        <small className="mono">{shortTime(span.start)}{span.length ? ` · ${span.length.toFixed(1)}s` : ""}</small>
-                      </span>
-                      <StageRing stages={stagesOf(scene, row, picCount)} />
-                    </button>
+                      sceneId={scene.sceneId}
+                      label={scene.cutReason || scene.title}
+                      fullTitle={scene.title}
+                      time={`${shortTime(span.start)}${span.length ? ` · ${span.length.toFixed(1)}s` : ""}`}
+                      thumb={thumbOf(scene.sceneId)}
+                      active={scene.sceneId === selected?.sceneId}
+                      land={landing && i < 16}
+                      index={i}
+                      status={bucket(row?.status)}
+                      stagesKey={stages.join(",")}
+                      onSelect={setSelectedId}
+                    />
                   );
                 })}
               </div>

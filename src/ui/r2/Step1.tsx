@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { ChevronDown, FlaskConical, ScrollText, Sparkles, X } from "lucide-react";
 import type { ChunkMode } from "../../core/chunk.js";
 import type { useStudio } from "../useStudio.js";
@@ -12,6 +12,19 @@ const MODES: { id: ChunkMode; label: string }[] = [
   { id: "sense", label: "Cụm nghĩa" },
   { id: "fixed", label: "Cố định" },
 ];
+
+/** Một cảnh trong kịch bản gốc. memo: đổi cảnh đang chọn chỉ vẽ lại 2 cảnh, không phải cả 176. */
+const ScriptScene = memo(function ScriptScene({ scene, on, onSelect }: { scene: Studio["scenes"][number]; on: boolean; onSelect: (id: string) => void }) {
+  const span = sceneSpan(scene);
+  return (
+    <section className={`sc${on ? " on" : ""}`} onClick={() => onSelect(scene.sceneId)}>
+      <div className="sc-h mono"><b>{scene.sceneId}</b><span>{shortTime(span.start)} – {shortTime(span.end)}</span></div>
+      {parseLines(scene.source).map((line, i) => (
+        <p key={i} className={line.kind}>{line.kind === "speech" ? <><b>{displayName(line.speaker)}</b>{line.text}</> : line.text}</p>
+      ))}
+    </section>
+  );
+});
 
 export function Step1({ studio, selectedId, onSelect, onRunAll, usable }: { studio: Studio; selectedId?: string; onSelect: (id: string) => void; onRunAll: (mode: "live" | "mock") => void; usable: boolean }) {
   const [confirm, setConfirm] = useState<{ mode: ChunkMode; seconds: number } | null>(null);
@@ -106,12 +119,7 @@ export function Step1({ studio, selectedId, onSelect, onRunAll, usable }: { stud
         {studio.warnings.length ? <div className="warns">{studio.warnings.slice(0, 3).map((item) => <span key={item}>{item}</span>)}</div> : null}
         <div className="page" ref={page}>
           {studio.scenes.map((scene) => (
-            <section key={scene.sceneId} className={`sc${scene.sceneId === selectedId ? " on" : ""}`} onClick={() => onSelect(scene.sceneId)}>
-              <div className="sc-h mono"><b>{scene.sceneId}</b><span>{shortTime(sceneSpan(scene).start)} – {shortTime(sceneSpan(scene).end)}</span></div>
-              {parseLines(scene.source).map((line, i) => (
-                <p key={i} className={line.kind}>{line.kind === "speech" ? <><b>{displayName(line.speaker)}</b>{line.text}</> : line.text}</p>
-              ))}
-            </section>
+            <ScriptScene key={scene.sceneId} scene={scene} on={scene.sceneId === selectedId} onSelect={onSelect} />
           ))}
         </div>
       </div>

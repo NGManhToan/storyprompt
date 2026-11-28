@@ -891,3 +891,17 @@ body.dark .job-notice.run { background: #17254a; color: #a9c1ff; }
 .shot-list p{margin:2px 0}
 .shots-editor .qa-issues{margin:2px 0;padding-left:16px;color:#b45309}
 @media(max-width:1000px){.ss-body{grid-template-columns:1fr;overflow:auto}.ss-setup,.ss-editor,.ss-tools{overflow:visible}}
+
+/* ------------------------------ hiệu năng (176 cảnh) ------------------------------
+   Bỏ hiệu ứng làm mờ chạy liên tục, mờ nền trên từng ô, và chỉ vẽ phần đang nằm trong màn hình. */
+.amb i { animation: none; }
+.gbx::before { animation: none; }
+@keyframes viewin { from { opacity: 0; transform: translateY(6px); } }
+@keyframes capin { from { opacity: 0; transform: translateY(8px); } }
+@keyframes imgin { from { opacity: 0; } }
+@keyframes flyin { from { opacity: 0; transform: translateX(24px); } }
+.st .sb, .st.think .sa { filter: none; }
+.tile { animation: none; content-visibility: auto; contain-intrinsic-size: auto 230px; }
+.tile .pp, .tile .no, .fbadge { backdrop-filter: none; -webkit-backdrop-filter: none; }
+#list .scene { content-visibility: auto; contain-intrinsic-size: auto 58px; }
+.page .sc { content-visibility: auto; contain-intrinsic-size: auto 120px; }

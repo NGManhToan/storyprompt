@@ -39,8 +39,9 @@ test("thanh đầu R2: Kịch bản, Trợ lý AI, Tạo ảnh, ⌘K, menu Thêm
   await assistant.getByRole("button", { name: /Đóng/ }).first().click();
   await expect(assistant).toBeHidden();
 
-  // Chưa có prompt → nút Tạo ảnh khoá; ⌘K có lệnh mở công cụ.
-  await expect(page.getByTestId("flow-open")).toBeDisabled();
+  // Chưa có prompt → nút Tạo ảnh khoá (trừ khi spec trước đã tạo job Flow cùng tên file, app tự gắn lại); ⌘K có lệnh mở công cụ.
+  const flowJobs = ((await (await page.request.get("/api/flow/jobs")).json()) as { jobs?: { label?: string }[] }).jobs ?? [];
+  if (!flowJobs.some((item) => item.label === "nha-ben-song-20.srt")) await expect(page.getByTestId("flow-open")).toBeDisabled();
   await page.keyboard.press("Control+k");
   await page.keyboard.type("Lịch sử");
   await expect(page.getByText("Lịch sử chạy nền")).toBeVisible();

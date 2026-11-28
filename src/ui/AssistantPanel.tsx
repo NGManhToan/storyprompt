@@ -3,6 +3,7 @@ import { Download, Send, ShieldCheck, Sparkles, Wand2, X } from "lucide-react";
 import type { AssistantReply, AssistantSnapshot, AssistantStats, EditItem, EditProposal, Proposal, QaProposal, RedoProposal, RunProposal, ScriptProposal } from "../core/assistantTypes.js";
 import { ShotsEditor } from "./ShotsEditor.js";
 import { eqName } from "../core/cast.js";
+import { sceneNumber } from "../core/flowNames.js";
 import { composeFlowPrompt, DEFAULT_CHARACTERS, referencesFor } from "../core/flow.js";
 import { diffWords, QA_LABEL, scanPrompts } from "../core/qa.js";
 import { imageUrl, type FlowHook } from "./useFlow.js";
@@ -357,7 +358,7 @@ function ProposalCard(props: {
       {card.image && card.flowJobId ? (
         <div className="redo-image">
           <img src={imageUrl(card.flowJobId, card.image)} alt={`Ảnh mới cảnh ${proposal.sceneId}`} />
-          <a href={imageUrl(card.flowJobId, card.image, true)} download><Download size={12} /> Tải ảnh</a>
+          <a href={imageUrl(card.flowJobId, card.image, true)} download={`${sceneNumber(proposal.sceneId)}${/\.[a-z0-9]+$/i.exec(card.image)?.[0] ?? ".png"}`}><Download size={12} /> Tải ảnh</a>
         </div>
       ) : null}
       {status}

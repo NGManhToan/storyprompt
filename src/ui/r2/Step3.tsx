@@ -7,7 +7,7 @@ import { ProgressRing } from "./Ring.js";
 import { sceneProgress } from "./dialogue.js";
 
 /** Ảnh Flow thật của một cảnh (ảnh đầu tiên + trạng thái job). */
-export type FlowTile = { url?: string; download?: string; status?: string; count: number; error?: string };
+export type FlowTile = { url?: string; download?: string; downloadName?: string; status?: string; count: number; error?: string };
 
 const FLOW_STATE: Record<string, string> = { pending: "Chờ Flow", running: "Flow đang vẽ", done: "Ảnh Flow", failed: "Flow lỗi", skipped: "Bỏ qua" };
 
@@ -29,12 +29,13 @@ type TileProps = {
   flowCount: number;
   flowError?: string;
   flowDownload?: string;
+  flowDownloadName?: string;
   selected: boolean;
   handlers: { current: TileHandlers };
 };
 
 /** Một ô ảnh. Chỉ vẽ lại khi dữ liệu của chính ô đổi (server trả lại cả danh sách mỗi lần hỏi trạng thái). */
-const Tile = memo(function Tile({ index: i, sceneId, title, status, prompt, mock, pct, img, flowStatus, flowCount, flowError, flowDownload, selected, handlers }: TileProps) {
+const Tile = memo(function Tile({ index: i, sceneId, title, status, prompt, mock, pct, img, flowStatus, flowCount, flowError, flowDownload, flowDownloadName, selected, handlers }: TileProps) {
   const bad = status === "failed" || status === "rejected" || status === "missing";
   const state = status === "running" ? "run" : pct === 100 ? "done" : bad ? "bad" : "wait";
   return (
@@ -60,7 +61,7 @@ const Tile = memo(function Tile({ index: i, sceneId, title, status, prompt, mock
         <b>{title}</b>
         <span className="tacts">
           <button type="button" title="Sao chép prompt" aria-label="Sao chép prompt" disabled={!prompt} onClick={() => handlers.current.onCopyPrompt(sceneId)}><Copy size={13} /></button>
-          {flowDownload ? <a href={flowDownload} download title="Tải ảnh Flow" aria-label="Tải ảnh Flow"><Download size={13} /></a> : null}
+          {flowDownload ? <a href={flowDownload} download={flowDownloadName || true} title={`Tải ảnh Flow${flowDownloadName ? ` (${flowDownloadName})` : ""}`} aria-label="Tải ảnh Flow"><Download size={13} /></a> : null}
           <button type="button" title="Thêm ảnh" aria-label="Thêm ảnh" onClick={() => handlers.current.onAddImage(sceneId)}><ImagePlus size={13} /></button>
         </span>
       </div>
@@ -155,6 +156,7 @@ export function Step3({
               flowCount={flow?.count ?? 0}
               flowError={flow?.error}
               flowDownload={flow?.download}
+              flowDownloadName={flow?.downloadName}
               selected={scene.sceneId === selectedId}
               handlers={handlers}
             />

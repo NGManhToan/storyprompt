@@ -7,6 +7,13 @@ import {
 import type { Scene, SceneResult } from "../../core/types.js";
 import type { DialogueAction } from "../../core/dialogueAi.js";
 import { FLOW_STYLE_FOOTER } from "../../core/flow.js";
+import { sceneNumber } from "../../core/flowNames.js";
+
+/** Tên khi lưu ảnh ở bước 2: cảnh 1 → 1.png (đuôi thật), không hậu tố. */
+export function stillName(sceneId: string, src: string | undefined): string {
+  const ext = /^data:image\/(\w+)/.exec(src ?? "")?.[1]?.replace("jpeg", "jpg") ?? /\.(png|jpe?g|webp|gif)(?:[?#]|$)/i.exec(decodeURIComponent(src ?? ""))?.[1]?.toLowerCase().replace("jpeg", "jpg") ?? "jpg";
+  return `${sceneNumber(sceneId)}.${ext}`;
+}
 import { Dropdown, useDismiss } from "./Menu.js";
 import {
   displayName, lineTimes, mergeLine, nudgeScene, parseLines, sceneSpan, serializeLines, setSpeaker, shortTime, speakerColor, splitLine, type Line,
@@ -50,7 +57,7 @@ export function Hero({
         ref.current!.style.setProperty("--py", `${((event.clientY - box.top) / box.height - 0.5) * -8}px`);
       }}
     >
-      {src ? <img key={src.slice(-40)} className="cur" id="photo" src={src} alt="Ảnh minh họa cảnh" /> : (
+      {src ? <img key={src.slice(-40)} className="cur" id="photo" src={src} alt="Ảnh minh họa cảnh" decoding="async" /> : (
         <div className="ph">
           <span className="ph-ic"><ImageIcon strokeWidth={1.5} /></span>
           <p>Cảnh này chưa có ảnh</p>
@@ -78,7 +85,7 @@ export function Hero({
             <>
               <button className="it" type="button" role="menuitem" onClick={() => { onAddImages(); close(); }}><ImagePlus /><span>Thêm ảnh</span></button>
               <button className="it" id="expand" type="button" role="menuitem" disabled={!src} onClick={() => { onZoom(); close(); }}><Maximize2 /><span>Phóng to</span></button>
-              <a className={`it${src ? "" : " off"}`} role="menuitem" href={src || undefined} download={`canh-${scene.sceneId}.jpg`} onClick={close}><Download /><span>Lưu ảnh</span></a>
+              <a className={`it${src ? "" : " off"}`} role="menuitem" href={src || undefined} download={stillName(scene.sceneId, src)} onClick={close}><Download /><span>Lưu ảnh</span></a>
               <div className="dd-sep" />
               <button className="it danger remove-still" type="button" role="menuitem" disabled={!src} title="Xóa ảnh này" aria-label="Xóa ảnh này" onClick={() => { onRemoveImage(photo); close(); }}><Trash2 /><span>Xoá ảnh này</span></button>
             </>

@@ -5,6 +5,7 @@ import { findChrome } from "./chrome.js";
 import type { FlowDriver } from "./driver.js";
 import type { FlowImageManager } from "./imageJobs.js";
 import { buildZip } from "./zip.js";
+import { flowDownloadNames, flowZipPicks } from "../../core/flowNames.js";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
@@ -101,7 +102,12 @@ export async function handleFlowApi(request: Request, manager: FlowImageManager,
     const path = manager.imagePath(parts[3] ?? "", parts[4] ?? "");
     if (!path) return json({ error: "Không có ảnh." }, 404);
     const headers: Record<string, string> = { "content-type": MIME[extname(path).toLowerCase()] ?? "application/octet-stream", "cache-control": "private, max-age=31536000, immutable" };
-    if (url.searchParams.has("download")) headers["content-disposition"] = `attachment; filename="${parts[4]}"`;
+    if (url.searchParams.has("download")) {
+      // Tên theo số cảnh: cảnh 1 → 1.png, nhiều ảnh → 1-1.png, 1-2.png.
+      const owner = manager.get(parts[3] ?? "");
+      const name = (owner ? flowDownloadNames(owner.scenes).get(parts[4] ?? "") : undefined) ?? parts[4] ?? "anh.png";
+      headers["content-disposition"] = `attachment; filename="${name.replace(/[^\w.-]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+    }
     return new Response(readFileSync(path), { status: 200, headers });
   }
 
@@ -143,15 +149,12 @@ export async function handleFlowApi(request: Request, manager: FlowImageManager,
     if (parts[6] === "skip") return json({ ok: manager.skip(id, parts[5]) });
   }
   if (action === "zip" && method === "GET") {
-    const entries = job.scenes.flatMap((scene) =>
-      scene.images.flatMap((image, index) => {
-        const path = manager.imagePath(id, image.file);
-        if (!path) return [];
-        const ext = extname(image.file);
-        const name = `scene-${scene.sceneId}${scene.images.length > 1 ? `-${index + 1}` : ""}${ext}`;
-        return [{ name, data: readFileSync(path), date: new Date(image.createdAt) }];
-      }),
-    );
+    // Một ảnh mỗi cảnh, tên theo số cảnh: 1.png, 2.png…
+    const entries = flowZipPicks(job.scenes).flatMap(({ name, image }) => {
+      const path = manager.imagePath(id, image.file);
+      if (!path) return [];
+      return [{ name, data: readFileSync(path), date: new Date(image.createdAt) }];
+    });
     if (!entries.length) return json({ error: "Chưa có ảnh nào." }, 404);
     const zip = buildZip(entries);
     const filename = `${job.label.replace(/[^\p{L}\p{N}._-]+/gu, "-").slice(0, 60) || "flow"}-anh.zip`;

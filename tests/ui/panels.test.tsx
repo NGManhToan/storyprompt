@@ -37,11 +37,17 @@ describe("Tạo ảnh Flow (giả lập) và bước 3", () => {
     const download = document.querySelector<HTMLAnchorElement>('.tacts a[href*="download=1"]')!;
     const res = await fetch(download.getAttribute("href")!);
     expect(res.headers.get("content-type")).toMatch(/image\/png/);
+    // Tải về đặt tên theo số cảnh: cảnh 1 → 1.png.
+    expect(download.getAttribute("download")).toBe("1.png");
+    expect(res.headers.get("content-disposition")).toContain('filename="1.png"');
     expect(screen.getByText(/20\/20 prompt · 20 ảnh/)).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Mở cảnh 002" }));
     expect(document.querySelector<HTMLImageElement>(".hero img.cur")?.getAttribute("src")).toMatch(/\/api\/flow\/img\//);
     const strip = screen.getByTestId("flow-strip");
+    // Dải dưới gọn một hàng: không còn ảnh nhỏ (ảnh đã ở ảnh lớn), nút tải đặt tên 2.png.
+    expect(strip.querySelector("img")).toBeNull();
+    expect(within(strip).getByRole("link", { name: "Tải 2.png" }).getAttribute("download")).toBe("2.png");
     await user.click(within(strip).getByRole("button", { name: /Tạo lại/ }));
     await waitFor(() => expect(backend.flowDriver.calls.length).toBe(21), { timeout: 10_000 });
     // Ảnh Flow không xoá được từ ảnh lớn: báo cách tạo lại.

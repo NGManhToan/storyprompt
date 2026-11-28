@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FlowSceneJob } from "../server/flow/imageJobs.js";
+import { flowDownloadNames, type FlowNameScene } from "../core/flowNames.js";
 
 export type FlowStatus = {
   chrome: boolean;
@@ -47,6 +48,19 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const body = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok) throw new Error(body.error || `Lỗi ${response.status}`);
   return body;
+}
+
+const nameCache = new WeakMap<object, Map<string, string>>();
+
+/** Tên khi tải ảnh: theo số cảnh (cảnh 1 → 1.png; nhiều ảnh → 1-1.png, 1-2.png). Giống tên trong file zip. */
+export function downloadNameOf(scenes: FlowNameScene[] | undefined, file: string): string {
+  if (!scenes) return file;
+  let names = nameCache.get(scenes);
+  if (!names) {
+    names = flowDownloadNames(scenes);
+    nameCache.set(scenes, names);
+  }
+  return names.get(file) ?? file;
 }
 
 export function imageUrl(jobId: string, file: string, download = false) {

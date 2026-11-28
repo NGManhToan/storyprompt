@@ -8,6 +8,7 @@ import { chromeArgs, hiddenModeFromEnv } from "../src/server/flow/chrome.js";
 import { FlowError, fullSizeSrc, newestTiles, type FlowDriver, type GenerateRequest } from "../src/server/flow/driver.js";
 import { FlowImageManager } from "../src/server/flow/imageJobs.js";
 import { buildZip, crc32 } from "../src/server/flow/zip.js";
+import { flowDownloadName, flowDownloadNames, flowZipPicks, sceneNumber } from "../src/core/flowNames.js";
 
 const PROJECT = "https://flow.google.com/project/0f8e4c1a-1111-2222-3333-444455556666";
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
@@ -261,6 +262,13 @@ describe("job ảnh Flow", () => {
     expect(driver.calls.at(-1)?.prompt).toBe("@Derek waves.");
     const zip = await handleFlowApi(new Request(`http://localhost/api/flow/jobs/${made.id}/zip`), manager, driver);
     expect(zip.headers.get("content-type")).toBe("application/zip");
+    // Tên ảnh trong zip theo số cảnh: 1.png, 2.png… (không còn scene-001.png).
+    const zipText = Buffer.from(await zip.arrayBuffer()).toString("latin1");
+    expect(zipText).toContain("1.png");
+    expect(zipText).toContain("2.png");
+    expect(zipText).not.toContain("scene-");
+    const one = await handleFlowApi(new Request(`http://localhost/api/flow/img/${made.id}/${scene.images[0].file}?download=1`), manager, driver);
+    expect(one.headers.get("content-disposition")).toContain('filename="2.png"');
     const bad = await handleFlowApi(new Request(`http://localhost/api/flow/img/${made.id}/..%2F..%2Fsecret.png`), manager, driver);
     expect(bad.status).toBe(404);
     const refs = await handleFlowApi(new Request("http://localhost/api/flow/check-refs", { method: "POST", body: JSON.stringify({ names: ["You", "Arthur"] }) }), manager, driver);
@@ -277,5 +285,34 @@ describe("job ảnh Flow", () => {
     const again = new FlowImageManager({ dir, driver });
     expect(again.get(made.id)!.status).toBe("interrupted");
     expect(again.activeId()).toBeNull();
+  });
+});
+
+describe("tên file khi tải ảnh Flow", () => {
+  it("chỉ là số cảnh, không số 0 ở đầu, không hậu tố, giữ đuôi thật", () => {
+    expect(sceneNumber("001")).toBe("1");
+    expect(sceneNumber("012-s2")).toBe("12");
+    expect(sceneNumber("000")).toBe("0");
+    expect(sceneNumber("intro scene")).toBe("intro-scene");
+    const names = flowDownloadNames([
+      { sceneId: "001", images: [{ file: "001-1.png" }] },
+      { sceneId: "002", images: [{ file: "002-1.JPG" }] },
+      { sceneId: "003", images: [] },
+      { sceneId: "010", images: [{ file: "010-1.webp" }, { file: "010-2.webp" }] },
+    ]);
+    expect(names.get("001-1.png")).toBe("1.png");
+    expect(names.get("002-1.JPG")).toBe("2.jpg");
+    expect(names.get("010-1.webp")).toBe("10.webp");
+    expect(names.get("010-2.webp")).toBe("10.webp");
+    expect(flowDownloadName([{ sceneId: "002", images: [{ file: "c" }] }], "c")).toBe("2.png");
+    expect(flowDownloadName([], "zzz.png")).toBe("zzz.png");
+  });
+  it("zip: mỗi cảnh một ảnh (ảnh mới nhất), tên 1.png, 2.png", () => {
+    const picks = flowZipPicks([
+      { sceneId: "001", images: [{ file: "old.png", createdAt: 1 }, { file: "new.png", createdAt: 5 }] },
+      { sceneId: "002", images: [{ file: "b.jpg", createdAt: 2 }] },
+      { sceneId: "003", images: [] },
+    ]);
+    expect(picks.map((item) => [item.name, item.image.file])).toEqual([["1.png", "new.png"], ["2.jpg", "b.jpg"]]);
   });
 });

@@ -15,7 +15,7 @@ import { FlowPanel } from "./FlowPanel.js";
 import { ScriptStudio, type ScriptLaunch } from "./ScriptStudio.js";
 import { ShareLink } from "./ShareLink.js";
 import { ShotsEditor } from "./ShotsEditor.js";
-import { imageUrl, useFlow, type FlowHook } from "./useFlow.js";
+import { downloadNameOf, imageUrl, useFlow, type FlowHook } from "./useFlow.js";
 import { loadStills, saveStills } from "./storage.js";
 import { formatElapsed, useStudio } from "./useStudio.js";
 import { CommandBar, type Command } from "./r2/CommandBar.js";
@@ -95,6 +95,7 @@ function flowTile(flow: FlowHook, sceneId: string): FlowTile | null {
   return {
     url: first ? imageUrl(flow.jobId, first.file) : undefined,
     download: first ? imageUrl(flow.jobId, first.file, true) : undefined,
+    downloadName: first ? downloadNameOf(flow.job?.scenes, first.file) : undefined,
     status,
     count,
     error: rows.find((row) => row.error)?.error,
@@ -928,13 +929,14 @@ function FlowSceneStrip({ flow, sceneId, input }: { flow: FlowHook; sceneId: str
   if (!flow.jobId || !scene) return null;
   return (
     <div className="flow-strip" data-testid="flow-strip">
-      <span className="ex-cap">Ảnh Flow của cảnh</span>
-      {scene.images.map((image) => (
-        <span key={image.file} className="flow-thumb">
-          <a href={imageUrl(flow.jobId, image.file)} target="_blank" rel="noreferrer"><img src={imageUrl(flow.jobId, image.file)} alt={`Ảnh Flow cảnh ${sceneId}`} /></a>
-          <a href={imageUrl(flow.jobId, image.file, true)} download title="Tải ảnh này"><Download size={12} /></a>
-        </span>
-      ))}
+      {/* Ảnh đã hiện ở ảnh lớn phía trên: dải này chỉ còn một hàng nút gọn (tải, tạo lại). */}
+      <span className="ex-cap">Ảnh Flow{scene.images.length ? ` · ${scene.images.length}` : ""}</span>
+      {scene.images.map((image, index) => {
+        const name = downloadNameOf(flow.job?.scenes, image.file);
+        return (
+          <a key={image.file} className="mini flow-dl" href={imageUrl(flow.jobId, image.file, true)} download={name} title={`Tải ${name}`} aria-label={`Tải ${name}`}><Download size={12} />{scene.images.length > 1 ? ` ${index + 1}` : " Tải"}</a>
+        );
+      })}
       {!scene.images.length ? <small>{scene.status === "running" ? "đang vẽ…" : scene.status === "failed" ? `lỗi: ${scene.error ?? ""}` : scene.status === "skipped" ? "đã bỏ qua" : "đang chờ"}</small> : null}
       <button className="mini" type="button" title="Tạo lại ảnh cảnh này bằng prompt hiện tại" disabled={scene.status === "running" || flow.busy} onClick={() => void flow.regen(sceneId, input?.prompt, input?.references)}><RefreshCw size={12} /> Tạo lại ảnh</button>
     </div>

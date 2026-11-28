@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Download, ExternalLink, Image as ImageIcon, Pause, Play, RefreshCw, X } from "lucide-react";
 import { formatElapsed } from "./useStudio.js";
-import { imageUrl, type FlowHook } from "./useFlow.js";
+import { downloadNameOf, imageUrl, type FlowHook } from "./useFlow.js";
 
 export type FlowSceneInput = { sceneId: string; prompt: string; references: string[] };
 
@@ -182,7 +182,7 @@ export function FlowPanel({ flow, scenes, names, label, onClose, mockCount = 0 }
               <figcaption>
                 <b>#{scene.sceneId}</b>
                 {scene.images.map((image, index) => (
-                  <a key={image.file} href={imageUrl(job.id, image.file, true)} download title={`${image.width ?? "?"}×${image.height ?? "?"}`}><Download size={12} />{scene.images.length > 1 ? index + 1 : ""}</a>
+                  <a key={image.file} href={imageUrl(job.id, image.file, true)} download={downloadNameOf(job.scenes, image.file)} title={`${downloadNameOf(job.scenes, image.file)} · ${image.width ?? "?"}×${image.height ?? "?"}`}><Download size={12} />{scene.images.length > 1 ? index + 1 : ""}</a>
                 ))}
                 <button type="button" title="Tạo lại cảnh này" disabled={scene.status === "running" || flow.busy} onClick={() => void flow.regen(scene.sceneId)}><RefreshCw size={12} /></button>
                 {scene.error && scene.status !== "done" ? <small title={scene.error}>{scene.error.slice(0, 80)}</small> : null}

@@ -1,4 +1,5 @@
 import { CheckCheck, Copy, Download, Ellipsis, Film, ImagePlus, Image as ImageIcon, Sparkles, Square } from "lucide-react";
+import { isMockResult } from "../../core/pipeline.js";
 import type { Scene, SceneResult } from "../../core/types.js";
 import { Dropdown } from "./Menu.js";
 import { ProgressRing } from "./Ring.js";
@@ -84,6 +85,7 @@ export function Step3({
                     </div>
                   )}
                   {state === "run" || flow?.status === "running" ? <div className="tshim" /> : null}
+                  {isMockResult(row) && row?.prompt ? <span className="mbadge" data-testid="tile-mock" title="Prompt mô phỏng: câu mẫu, không đọc lời thoại">Mô phỏng</span> : null}
                   {flow?.status ? <span className={`fbadge ${flow.status}`} data-testid="tile-flow" title={flow.error || undefined}>{FLOW_STATE[flow.status] ?? flow.status}{flow.count > 1 ? ` · ${flow.count}` : ""}</span> : null}
                 </div>
               </button>

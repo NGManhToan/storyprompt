@@ -34,8 +34,11 @@ export type Backend = {
 
 const PUBLIC = join(process.cwd(), "public");
 
-export function startBackend(): Backend {
+/** allowMock: bật nút Mô phỏng (server đặt STORYPROMPT_ALLOW_MOCK=1). App thật mặc định tắt. */
+export function startBackend(options: { allowMock?: boolean } = {}): Backend {
   const dir = mkdtempSync(join(tmpdir(), "sp-ui-"));
+  if (options.allowMock === false) delete process.env.STORYPROMPT_ALLOW_MOCK;
+  else process.env.STORYPROMPT_ALLOW_MOCK = "1";
   resetSharedLimiters();
   const usage = memoryUsage();
   const env = { STORYPROMPT_ASSISTANT_MOCK: "1" } as NodeJS.ProcessEnv;
@@ -53,6 +56,7 @@ export function startBackend(): Backend {
     jobs,
     flow,
     dispose: () => {
+      delete process.env.STORYPROMPT_ALLOW_MOCK;
       vi.unstubAllGlobals();
       jobs.flush();
       flow.flush();

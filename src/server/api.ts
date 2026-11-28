@@ -106,6 +106,7 @@ export async function handleApi(request: Request): Promise<Response> {
       },
       models: { gemini: ACTIVE_GEMINI_MODELS, groq: DEFAULT_GROQ_MODEL, cloudflare: DEFAULT_CF_MODEL },
       limits: DEFAULT_LIMITS,
+      mockRuns: process.env.STORYPROMPT_ALLOW_MOCK === "1",
     });
   }
   if (request.method === "POST" && (path.endsWith("/test-key") || path === "/api/test-key")) {

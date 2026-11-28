@@ -4,7 +4,7 @@ import { extractNames } from "../core/cast.js";
 import { buildScenes, type ChunkMode } from "../core/chunk.js";
 import { buildExport, type ExportKind } from "../core/exportKinds.js";
 import { FLOW_STYLE_FOOTER } from "../core/flow.js";
-import { runPipeline } from "../core/pipeline.js";
+import { isMockResult, runPipeline } from "../core/pipeline.js";
 import type { RequestLog, RunReport, RunSettings, Scene, SceneResult } from "../core/types.js";
 import { clamp, emptyResult } from "../core/types.js";
 import { buildServerLanes, type BuiltLanes, type JobKey, type LaneSettings, type UsageStore } from "./jobLanes.js";
@@ -195,7 +195,7 @@ function sanitizeScenes(raw: unknown): Scene[] | null {
   return out;
 }
 
-function sanitizePrior(raw: unknown, scenes: Scene[]): SceneResult[] {
+function sanitizePrior(raw: unknown, scenes: Scene[], mode: "live" | "mock" = "live"): SceneResult[] {
   if (!Array.isArray(raw)) return [];
   const ids = new Set(scenes.map((scene) => scene.sceneId));
   const out: SceneResult[] = [];
@@ -203,6 +203,8 @@ function sanitizePrior(raw: unknown, scenes: Scene[]): SceneResult[] {
     if (!item || typeof item !== "object") continue;
     const row = item as SceneResult;
     if ((row.status !== "accepted" && row.status !== "edited") || typeof row.prompt !== "string" || !row.prompt.trim() || !ids.has(row.sceneId)) continue;
+    // Job thật không nhận prompt mô phỏng làm phần "đã xong" (mẫu cố định, không theo lời thoại).
+    if (mode === "live" && isMockResult(row)) continue;
     out.push({ ...emptyResult(scenes.find((scene) => scene.sceneId === row.sceneId)!), ...row, rejections: Array.isArray(row.rejections) ? row.rejections : [], visibleCast: Array.isArray(row.visibleCast) ? row.visibleCast : [] });
   }
   return out;
@@ -383,7 +385,7 @@ export class JobManager {
       laneLabels: built.labels,
       keySource: built.keySource,
     };
-    const prior = sanitizePrior(spec.prior, scenes);
+    const prior = sanitizePrior(spec.prior, scenes, mode);
     for (const row of prior) {
       const index = job.results.findIndex((item) => item.sceneId === row.sceneId);
       if (index >= 0) job.results[index] = row;

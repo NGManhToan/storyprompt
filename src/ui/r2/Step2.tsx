@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { isMockResult } from "../../core/pipeline.js";
 import {
   Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Ellipsis, Image as ImageIcon, ImagePlus, Languages,
   Maximize2, MessageSquareText, Plus, Scissors, Combine, Sparkles, Trash2, WandSparkles, ArrowRight, Download,
@@ -90,7 +91,7 @@ export function Hero({
           <small id="time" className="mono">{shortTime(span.start)} – {shortTime(span.end)}{span.length ? ` · ${span.length.toFixed(1)}s` : ""}</small>
         </div>
       </div>
-      {images.length ? (
+      {images.length > 1 ? (
         <div className="ov br gallery">
           <button id="imagePrev" type="button" aria-label="Ảnh trước" onClick={() => setPhoto((photo + images.length - 1) % images.length)}><ChevronLeft size={14} /></button>
           <div id="thumbList">
@@ -410,9 +411,14 @@ export function PromptCard({
         />
         <div className="shim" aria-hidden="true"><i /><i /><i /></div>
       </div>
+      {isMockResult(result) && prompt.trim() ? (
+        <p className="mock-note" role="note" data-testid="mock-note">
+          Đây là prompt <b>mô phỏng</b>: câu mẫu cố định để thử giao diện, không đọc lời thoại. Bấm “AI viết lại” (hoặc “Viết prompt cho tất cả”) để tạo prompt thật. Không dùng để tạo ảnh.
+        </p>
+      ) : null}
       <div className="pfoot">
         <span className="mono">{prompt.length.toLocaleString("vi-VN")} ký tự</span>
-        {result?.model ? <span className="mono">{result.lane} · {result.model}</span> : <span className="mono">#{sceneId}</span>}
+        {isMockResult(result) ? <span className="mono mock-tag" data-testid="mock-badge">MÔ PHỎNG · không phải prompt thật</span> : result?.model ? <span className="mono">{result.lane} · {result.model}</span> : <span className="mono">#{sceneId}</span>}
         {warn.length ? <span className="warn" title={warn.map((item) => item.detail).join("\n")}>{warn.length} cảnh báo</span> : null}
       </div>
     </article>

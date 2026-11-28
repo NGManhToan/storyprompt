@@ -327,6 +327,10 @@ kbd { font: 500 11px var(--mono); padding: 2px 6px; border-radius: 6px; backgrou
 .shim i:nth-child(2) { width: 86%; animation-delay: .1s; } .shim i:nth-child(3) { width: 62%; animation-delay: .2s; }
 .pfoot { display: flex; align-items: center; gap: 12px; padding: 6px 18px 12px; font-size: 11.5px; color: var(--ink3); }
 .pfoot .warn { color: var(--wait); }
+.pfoot .mock-tag { color: var(--bad); font-weight: 600; }
+.mock-note { margin: 0 18px 8px; padding: 8px 12px; border-radius: 8px; font-size: 12.5px; background: #fff4e0; color: #7a4a00; }
+[data-theme="dark"] .mock-note { background: #3a2c10; color: #f0c674; }
+.mbadge { position: absolute; right: 10px; top: 10px; z-index: 2; height: 22px; padding: 0 8px; border-radius: 7px; display: inline-flex; align-items: center; font-size: 11.5px; font-weight: 600; color: #7a4a00; background: #ffd98a; }
 
 /* step 1 */
 .gbx { padding: 1px; }
@@ -373,7 +377,7 @@ kbd { font: 500 11px var(--mono); padding: 2px 6px; border-radius: 6px; backgrou
 
 /* step 3: Flow grid */
 .g3 { display: flex; flex-direction: column; min-height: 0; }
-.grid { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; align-content: start; padding: 4px 16px 16px; scrollbar-width: thin; scrollbar-color: var(--s3) transparent; }
+.grid { flex: 1; min-height: 0; overflow: auto; display: grid; grid-auto-rows: max-content; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; align-content: start; padding: 4px 16px 16px; scrollbar-width: thin; scrollbar-color: var(--s3) transparent; }
 .tile { position: relative; border-radius: 14px; background: var(--s2); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; animation: tilein .55s var(--spring) both; animation-delay: calc(var(--i) * 28ms); transition: transform .35s var(--spring), box-shadow .3s; }
 @keyframes tilein { from { opacity: 0; transform: translateY(14px) scale(.96); } }
 .tile:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--line2), 0 16px 30px -18px rgba(0, 0, 0, .6); }
@@ -766,6 +770,18 @@ body.dark .job-notice.run { background: #17254a; color: #a9c1ff; }
 .share-bar a, .share-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; color: inherit; }
 .share-bar a { color: var(--green); }
 .share-copy { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.head-actions .share-chip { min-height: 0; height: 32px; padding: 0 4px 0 10px; border: 0; border-radius: 10px; background: var(--s2); box-shadow: inset 0 0 0 1px var(--line); gap: 6px; font-size: 12px; flex-shrink: 0; }
+.head-actions .share-chip .share-copy { height: 24px; width: 24px; padding: 0; justify-content: center; border-radius: 7px; min-height: 0; }
+.allbar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; margin-bottom: 12px; border-radius: 14px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; }
+.allbar .all-info { flex: 1; min-width: 0; color: var(--ink2); }
+.allbar .all-info b { color: var(--ink); }
+.allbar .all-prog { flex: 1; max-width: 260px; height: 6px; border-radius: 99px; background: var(--s3); overflow: hidden; }
+.allbar .all-prog i { display: block; height: 100%; background: var(--acc); transition: width .4s; }
+.allbar .all-go { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px; border: 0; border-radius: 11px; font-weight: 600; color: #fff; background: var(--acc); cursor: pointer; }
+.allbar .all-go:disabled { opacity: .5; cursor: default; }
+.allbar .all-sub { height: 32px; padding: 0 12px; border-radius: 10px; border: 0; background: var(--s2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+.ex-group { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ex-cap { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; color: var(--ink3); text-transform: uppercase; }
 @media (max-width: 600px) {
   .share-bar { padding: 8px 10px; }
   .share-copy { min-height: 40px; }

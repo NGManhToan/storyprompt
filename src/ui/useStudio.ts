@@ -6,7 +6,7 @@ import type { FlowOptions } from "../core/export.js";
 import { toCopyText } from "../core/export.js";
 import { buildExport, type ExportKind } from "../core/exportKinds.js";
 import type { Checkpoint } from "../core/pipeline.js";
-import { runPipeline } from "../core/pipeline.js";
+import { isMockResult, runPipeline } from "../core/pipeline.js";
 import { createAbortableSleep, utcDay } from "../core/scheduler.js";
 import { parseSrt } from "../core/srt.js";
 import type { RequestLog, RunReport, Scene, SceneResult, SceneShot, StoryBible } from "../core/types.js";
@@ -104,7 +104,7 @@ export function useStudio() {
   const [jobNotice, setJobNotice] = useState<JobNotice | null>(null);
   const jobRev = useRef(0);
   const jobAttached = useRef("");
-  const [lastMode, setLastMode] = useState<"mock" | "live">("mock");
+  const [lastMode, setLastMode] = useState<"mock" | "live">("live");
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -388,7 +388,7 @@ export function useStudio() {
           masterScript: masterScript || undefined,
           settings: jobSettings(),
           keys: jobKeys(),
-          prior: prior.filter((row) => (row.status === "accepted" || row.status === "edited") && row.prompt),
+          prior: prior.filter((row) => (row.status === "accepted" || row.status === "edited") && row.prompt && !isMockResult(row)),
         }),
       });
       const body = (await response.json().catch(() => ({}))) as { id?: string; error?: string };
@@ -463,6 +463,11 @@ export function useStudio() {
     if (!scenes.length || phase === "running") return;
     // Chạy cả file với khóa thật → server chạy nền (đóng tab vẫn chạy). Mô phỏng và viết lại 1 cảnh vẫn chạy ngay trên trình duyệt.
     if (mode === "live" && !scope?.only) return startJob(scope);
+    if (mode === "mock" && !health?.mockRuns) {
+      // App thật không dùng câu mẫu: Mô phỏng chỉ bật khi server đặt STORYPROMPT_ALLOW_MOCK=1.
+      setError("Chế độ Mô phỏng đang tắt (chỉ dùng để thử giao diện). Bấm “Tạo tất cả prompt” để Gemini viết prompt thật.");
+      return;
+    }
     const lanes = buildLanes(settings, health, mode);
     if (!lanes.length) {
       setError("Chưa có khóa API. Dán khóa trong Cài đặt, hoặc bấm Chạy mô phỏng.");
@@ -755,6 +760,7 @@ export function useStudio() {
     theme,
     setTheme,
     health,
+    mockAllowed: Boolean(health?.mockRuns),
     fileName,
     warnings,
     scenes,

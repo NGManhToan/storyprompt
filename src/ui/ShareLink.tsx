@@ -27,7 +27,8 @@ export function ShareLink() {
     };
   }, []);
 
-  if (!info) return null;
+  // Chưa bật link chia sẻ: không chiếm chỗ trên thanh đầu.
+  if (!info || (!info.url && info.status !== "starting")) return null;
 
   const copy = async () => {
     if (!info.url) return;
@@ -40,26 +41,20 @@ export function ShareLink() {
     }
   };
 
-  const label =
-    info.status === "live" && info.url
-      ? info.url.replace(/^https:\/\//, "")
-      : info.status === "starting"
-        ? "Đang tạo đường link…"
-        : "Chưa có link chia sẻ (chạy npm run share hoặc bật tự chạy cùng Windows)";
-
+  // Gọn trong thanh đầu: biểu tượng + "Link" (địa chỉ đầy đủ ở tooltip), nút chép riêng.
   return (
-    <div className="share-bar" data-testid="share-bar" role="status">
-      <LinkIcon size={14} aria-hidden />
+    <div className="share-bar share-chip" data-testid="share-bar" role="status">
+      <LinkIcon size={13} aria-hidden />
       {info.url ? (
-        <a href={info.url} target="_blank" rel="noreferrer" data-testid="share-link" title={info.url}>
-          {label}
+        <a href={info.url} target="_blank" rel="noreferrer" data-testid="share-link" title={`Link chia sẻ: ${info.url}`}>
+          Link
         </a>
       ) : (
-        <span data-testid="share-link">{label}</span>
+        <span data-testid="share-link" title="Đang tạo đường link chia sẻ">Đang tạo link…</span>
       )}
       {info.url ? (
-        <button type="button" className="share-copy" onClick={() => void copy()} data-testid="share-copy" title="Sao chép link">
-          {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Đã chép" : "Sao chép"}
+        <button type="button" className="share-copy" onClick={() => void copy()} data-testid="share-copy" title="Sao chép link chia sẻ" aria-label="Sao chép link chia sẻ">
+          {copied ? <Check size={13} /> : <Copy size={13} />}
         </button>
       ) : null}
     </div>

@@ -137,6 +137,11 @@ function rejectionLog(rows: { sceneId: string; rejections: Rejection[] }[]) {
     .map((row) => ({ sceneId: row.sceneId, reasons: row.rejections.map((item) => item.code) }));
 }
 
+/** Kết quả do lane mô phỏng tạo và người dùng chưa tự sửa: không phải prompt thật. */
+export function isMockResult(row: Pick<SceneResult, "lane" | "status"> | undefined): boolean {
+  return Boolean(row && row.lane === "mock" && row.status !== "edited");
+}
+
 export async function runPipeline(input: PipelineInput): Promise<RunOutput> {
   const now = input.now ?? (() => Date.now());
   const sleep = input.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
@@ -147,8 +152,11 @@ export async function runPipeline(input: PipelineInput): Promise<RunOutput> {
     : extractNames(scenes.map((scene) => scene.source).join("\n"));
   const byId = new Map<string, SceneResult>();
   for (const scene of scenes) byId.set(scene.sceneId, emptyResult(scene));
+  const liveRun = input.lanes.some((provider) => provider.lane !== "mock");
   for (const prior of input.prior ?? []) {
     if (!byId.has(prior.sceneId)) continue;
+    // Prompt mô phỏng là mẫu cố định, không đọc lời thoại: lượt chạy thật phải viết lại, không được giữ như "đã xong".
+    if (liveRun && isMockResult(prior)) continue;
     if (prior.status === "accepted" || prior.status === "edited" || prior.prompt || prior.attempts) {
       byId.set(prior.sceneId, prior);
     }

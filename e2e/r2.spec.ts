@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // Giao diện R2 + tính năng của nhánh feat/fast-free-pipeline.
-// Chạy với server STORYPROMPT_ASSISTANT_MOCK=1 + STORYPROMPT_FLOW_MOCK=1: không gọi Gemini/Flow thật.
+// Chạy với server STORYPROMPT_ASSISTANT_MOCK=1 + STORYPROMPT_FLOW_MOCK=1 + STORYPROMPT_ALLOW_MOCK=1 (bật nút Mô phỏng): không gọi Gemini/Flow thật.
 test.beforeEach(async ({ request }) => {
   const status = await request.get("/api/script/status");
   test.skip(!status.ok() || !((await status.json()) as { mock: boolean }).mock, "Cần server chạy chế độ mock");
@@ -26,7 +26,7 @@ test("thanh đầu R2: Kịch bản, Trợ lý AI, Tạo ảnh, ⌘K, menu Thêm
     if (/fonts\.(googleapis|gstatic)\.com/.test(request.url())) external.push(request.url());
   });
   await openSample(page);
-  await expect(page.getByTestId("share-bar")).toBeVisible();
+  // Link chia sẻ chỉ hiện (gọn trong thanh đầu) khi đường hầm đang bật.
 
   await page.getByTestId("script-open").click();
   await expect(page.getByTestId("script-studio")).toBeVisible();
@@ -49,8 +49,8 @@ test("thanh đầu R2: Kịch bản, Trợ lý AI, Tạo ảnh, ⌘K, menu Thêm
   await page.getByRole("dialog", { name: "Lịch sử chạy" }).getByRole("button", { name: /Đóng/ }).click();
 
   await page.locator("#more").click();
-  for (const name of ["Báo cáo", "Lịch sử chạy", "Cài đặt", "Mô phỏng"]) await expect(page.getByRole("menuitem", { name })).toBeVisible();
-  await page.getByRole("menuitem", { name: "Mô phỏng" }).click();
+  for (const name of ["Báo cáo", "Lịch sử chạy", "Cài đặt", /^Mô phỏng/]) await expect(page.getByRole("menuitem", { name })).toBeVisible();
+  await page.getByRole("menuitem", { name: /^Mô phỏng/ }).click();
   await expect(page.locator(".cta.run")).toBeHidden({ timeout: 60_000 });
   await expect(page.getByTestId("flow-open")).toBeEnabled({ timeout: 30_000 });
   await page.locator("#export").click();

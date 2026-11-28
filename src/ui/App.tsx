@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { isMockResult } from "../core/pipeline.js";
 import {
   BarChart3, Check, ChevronDown, Copy, Download, Ellipsis, FileUp, FlaskConical, LayoutGrid, Moon,
   PanelLeft, Search, Settings, Sparkles, Square, Sun, Users, FileText, ScrollText, MessageSquareText, Film,
@@ -84,7 +85,7 @@ async function postDialogue(action: DialogueAction, lines: { speaker: string; te
 }
 
 const STEPS: { id: Step; label: string; icon: typeof ScrollText }[] = [
-  { id: 1, label: "Kịch bản", icon: ScrollText },
+  { id: 1, label: "Kịch bản gốc", icon: ScrollText },
   { id: 2, label: "Lời thoại & Prompt", icon: MessageSquareText },
   { id: 3, label: "Tạo ảnh", icon: Film },
 ];
@@ -117,7 +118,7 @@ export function App() {
   const [errKey, setErrKey] = useState(0);
   const [drag, setDrag] = useState<{ kind: "srt" | "image" | "bad"; x: number; y: number } | null>(null);
   const [runningSince, setRunningSince] = useState<Record<string, number>>({});
-  const flow = useFlow(studio.project);
+  const flow = useFlow(studio.project, studio.fileName);
   const [flowOpen, setFlowOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [scriptOpen, setScriptOpen] = useState(false);
@@ -233,6 +234,8 @@ export function App() {
       })),
     [studio.scenes, studio.results, studio.settings.prefix, studio.settings.footer, studio.settings.aspectRatio, studio.knownNames],
   );
+  const mockPrompts = useMemo(() => studio.results.filter((row) => row.prompt.trim() && isMockResult(row)).length, [studio.results]);
+  const realPrompts = useMemo(() => studio.results.filter((row) => row.prompt.trim() && (row.status === "accepted" || row.status === "edited") && !isMockResult(row)).length, [studio.results]);
   const flowComposed = useCallback((text: string, result?: SceneResult) => (text
     ? composeFlowPrompt(text, result?.visibleCast ?? [], studio.settings.prefix, studio.settings.footer, studio.settings.arSuffix ? studio.settings.aspectRatio : undefined)
     : ""), [studio.settings]);
@@ -460,10 +463,10 @@ export function App() {
     ...(selected ? [{ id: "rw", group: "AI", label: "Viết lại prompt cảnh này", icon: <Sparkles />, keywords: "ai rewrite", run: rewrite }] : []),
     ...(hasScenes ? [
       { id: "all", group: "AI", label: usable ? "Viết tiếp prompt còn thiếu" : "Viết prompt cho tất cả cảnh", icon: <Sparkles />, keywords: "run chạy", run: () => runAll("live") },
-      { id: "mock", group: "AI", label: "Mô phỏng (không gọi API)", icon: <FlaskConical />, keywords: "mock", run: () => runAll("mock") },
+      ...(studio.mockAllowed ? [{ id: "mock", group: "AI", label: "Mô phỏng (thử giao diện, câu mẫu)", icon: <FlaskConical />, keywords: "mock", run: () => runAll("mock") }] : []),
       ...STEPS.map((item) => ({ id: `s${item.id}`, group: "Đi tới", label: `Bước ${item.id} · ${item.label}`, icon: <item.icon />, hint: "", run: () => setStep(item.id) })),
     ] : []),
-    { id: "script", group: "Công cụ", label: "Kịch bản: viết 3.000–4.000 từ, sửa phát âm, chuyển thành cảnh", icon: <ScrollText />, keywords: "script kich ban tts", run: () => setScriptOpen(true) },
+    { id: "script", group: "Công cụ", label: "Viết kịch bản AI: viết 3.000–4.000 từ, sửa phát âm, chuyển thành cảnh", icon: <ScrollText />, keywords: "script kich ban tts", run: () => setScriptOpen(true) },
     { id: "assistant", group: "Công cụ", label: "Trợ lý AI: sửa hàng loạt, rà lỗi, chạy hết, phân cảnh", icon: <Bot />, keywords: "ai assistant tro ly", run: () => setAssistantOpen(true) },
     { id: "flowimg", group: "Công cụ", label: `Tạo ảnh bằng Google Flow (${flowLabel})`, icon: <ImageIcon />, keywords: "flow image anh", run: () => setFlowOpen(true) },
     { id: "history", group: "Công cụ", label: "Lịch sử chạy nền", icon: <History />, keywords: "jobs history lich su", run: studio.openHistory },
@@ -508,9 +511,10 @@ export function App() {
             ))}
           </nav>
           <div className="right head-actions">
-            <button className="hb" type="button" title="Viết kịch bản 3.000–4.000 từ (2 phần), sửa phát âm, tìm & thay, chuyển thành cảnh" onClick={() => setScriptOpen(true)} data-testid="script-open"><ScrollText size={15} /><span>Kịch bản</span></button>
+            <button className="hb" type="button" title="Viết kịch bản 3.000–4.000 từ (2 phần), sửa phát âm, tìm & thay, chuyển thành cảnh" onClick={() => setScriptOpen(true)} data-testid="script-open" aria-label="Viết kịch bản AI (xưởng viết kịch bản mới)"><ScrollText size={15} /><span>Viết kịch bản AI</span></button>
             <button className="hb ai-hb" type="button" title="Ra lệnh cho AI: sửa hàng loạt, rà lỗi, chạy hết, phân cảnh, viết kịch bản" onClick={() => setAssistantOpen(true)} data-testid="assistant-open"><WandSparkles size={15} /><span>Trợ lý AI</span></button>
             <button className={`hb${flow.running ? " live" : ""}`} type="button" title="Tạo ảnh bằng Google Flow (chạy nền)" disabled={!usable && !flow.summary} onClick={() => setFlowOpen(true)} data-testid="flow-open"><ImageIcon size={15} /><span>{flowLabel}</span></button>
+            <ShareLink />
             <button className="k" type="button" onClick={() => setPalette(true)} aria-label="Hỏi AI hoặc tìm cảnh"><Search size={15} /><span>Hỏi AI hoặc tìm cảnh</span><kbd>⌘K</kbd></button>
             <Dropdown
               label="Thêm"
@@ -523,7 +527,7 @@ export function App() {
                   ) : (
                     <>
                       <button className="it aiop" id="runAll" type="button" role="menuitem" title="Chạy với khóa đã lưu trên máy" disabled={!hasScenes} onClick={() => { runAll("live"); close(); }}><Sparkles /><span>{usable ? "Viết tiếp prompt" : "Viết prompt cho tất cả"}</span></button>
-                      <button className="it" id="runMock" type="button" role="menuitem" title="Mô phỏng, không gọi API" disabled={!hasScenes} onClick={() => { runAll("mock"); close(); }}><FlaskConical /><span>Mô phỏng</span></button>
+                      {studio.mockAllowed ? <button className="it" id="runMock" type="button" role="menuitem" title="Mô phỏng (chế độ thử nghiệm): câu mẫu cố định, không đọc lời thoại" disabled={!hasScenes} onClick={() => { runAll("mock"); close(); }}><FlaskConical /><span>Mô phỏng (thử giao diện)</span></button> : null}
                     </>
                   )}
                   <div className="dd-sep" />
@@ -562,7 +566,6 @@ export function App() {
         </header>
         <input ref={fileRef} type="file" accept=".srt,.txt" hidden onChange={(event) => { if (event.target.files) takeFiles(event.target.files); event.target.value = ""; }} />
         <div className="banners">
-          <ShareLink />
           {studio.jobNotice ? (
             <div className={studio.jobNotice.tone === "ok" ? "job-notice ok" : "job-notice warn"} role="status" data-testid="job-notice">
               <b>{studio.jobNotice.text}</b>
@@ -650,6 +653,16 @@ export function App() {
                   <Step1 studio={studio} selectedId={selected.sceneId} onSelect={setSelectedId} onRunAll={runAll} usable={usable} />
                 ) : step === 2 ? (
                   <>
+                    <AllPromptsBar
+                      total={studio.scenes.length}
+                      real={realPrompts}
+                      mock={mockPrompts}
+                      running={running}
+                      done={studio.doneCount}
+                      label={studio.label}
+                      onRun={(fresh) => void studio.run("live", { fresh })}
+                      onStop={studio.stop}
+                    />
                     <Hero
                       scene={selected}
                       index={selectedIndex}
@@ -777,7 +790,7 @@ export function App() {
       {studio.historyOpen ? <HistoryDialog studio={studio} /> : null}
       {assistantOpen ? <AssistantPanel studio={studio} flow={flow} flowInputs={flowInputs} onClose={() => setAssistantOpen(false)} onOpenScript={(item) => { setScriptLaunch({ action: item.action, topic: item.topic, contentFocus: item.contentFocus, note: item.note, nonce: Date.now() }); setAssistantOpen(false); setScriptOpen(true); }} /> : null}
       {scriptOpen ? <ScriptStudio studio={studio} launch={scriptLaunch} onClose={() => setScriptOpen(false)} /> : null}
-      {flowOpen ? <FlowPanel flow={flow} scenes={flowInputs} names={studio.knownNames} label={studio.fileName || "StoryPrompt"} onClose={() => setFlowOpen(false)} /> : null}
+      {flowOpen ? <FlowPanel flow={flow} scenes={flowInputs} mockCount={mockPrompts} names={studio.knownNames} label={studio.fileName || "StoryPrompt"} onClose={() => setFlowOpen(false)} /> : null}
       {studio.resumeOffer ? (
         <div className="restore" role="dialog" aria-label="Khôi phục bản lưu">
           <p>Có bản lưu {new Date(studio.resumeOffer.savedAt).toLocaleString("vi-VN")} của {studio.resumeOffer.fileName}.</p>
@@ -790,6 +803,48 @@ export function App() {
 }
 
 /** Dải dưới bước 2: ảnh tham chiếu @Tên cho Flow, ảnh Flow thật của cảnh (tải / tạo lại) và phân cảnh 2–4 shot. */
+/** Bước 2: nút lớn "Tạo tất cả prompt" + tiến độ (chạy nền ở server bằng Gemini). */
+function AllPromptsBar({ total, real, mock, running, done, label, onRun, onStop }: {
+  total: number; real: number; mock: number; running: boolean; done: number; label: string;
+  onRun: (fresh: boolean) => void; onStop: () => void;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  const missing = Math.max(0, total - real);
+  const pct = total ? Math.round((Math.min(done, total) / total) * 100) : 0;
+  return (
+    <div className="allbar" data-testid="all-prompts">
+      {running ? (
+        <>
+          <span className="all-info"><b>Đang viết prompt {Math.min(done, total)}/{total}</b> · {label}</span>
+          <span className="all-prog" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Tiến độ viết prompt"><i style={{ width: `${pct}%` }} /></span>
+          <button type="button" className="all-sub" onClick={onStop}><Square size={12} /> Dừng</button>
+        </>
+      ) : (
+        <>
+          <span className="all-info">
+            <b>Prompt: {real}/{total} cảnh</b>
+            {mock ? <> · <span className="mock-tag">{mock} cảnh là câu mô phỏng, cần viết lại</span></> : null}
+            {!missing ? " · đủ hết, sẵn sàng tạo ảnh" : null}
+          </span>
+          {missing ? (
+            <button type="button" className="all-go" data-testid="all-prompts-go" onClick={() => onRun(real === 0)}>
+              <Sparkles size={15} /> {real === 0 ? `Tạo tất cả prompt (${total} cảnh)` : `Tạo ${missing} prompt còn thiếu`}
+            </button>
+          ) : confirm ? (
+            <>
+              <span>Viết lại cả {total} prompt (ghi đè prompt hiện có, kể cả bản bạn đã sửa)?</span>
+              <button type="button" className="all-go" onClick={() => { setConfirm(false); onRun(true); }}>Viết lại tất cả</button>
+              <button type="button" className="all-sub" onClick={() => setConfirm(false)}>Giữ</button>
+            </>
+          ) : (
+            <button type="button" className="all-sub" data-testid="all-prompts-redo" onClick={() => setConfirm(true)}><Sparkles size={13} /> Tạo lại tất cả prompt</button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 function SceneExtras({
   studio, flow, sceneId, result, prompt, composed, flowInputs, onCopy,
 }: {
@@ -809,15 +864,15 @@ function SceneExtras({
   return (
     <div className="card extras">
       <div className="ex-row">
-        <div className="flow-refs" id="flowRefs">
-          <small>Ảnh tham chiếu gắn trong Flow:</small>{" "}
-          {refs.length ? refs.map((name) => <span key={name} className="tag">@{name}</span>) : <small>(không có nhân vật)</small>}
-          <button className="mini" type="button" title="Chép prompt Flow (đã gắn @tên + phong cách)" disabled={!composed} onClick={() => onCopy(composed)}>Chép cho Flow</button>
+        <div className="flow-refs ex-group" id="flowRefs">
+          <span className="ex-cap">Nhân vật gửi kèm Flow</span>
+          {refs.length ? refs.map((name) => <span key={name} className="tag">@{name}</span>) : <small>không có nhân vật trong khung</small>}
+          <button className="mini" type="button" title="Chép prompt hoàn chỉnh để dán vào Google Flow (đã gắn @tên + phong cách)" disabled={!composed} onClick={() => onCopy(composed)}><Copy size={12} /> Chép prompt Flow</button>
         </div>
-        <div className="editor-head" data-testid="scene-shots">
-          <Layers size={15} />
-          <b>Phân cảnh <span>{shots.length ? `(${shots.length} shot → ${shots.length} ảnh Flow)` : "(1 ảnh)"}</span></b>
-          <button className="mini" type="button" disabled={!prompt && !result} onClick={() => setShotsOpen((open) => !open)} data-testid="shots-toggle">{shotsOpen ? "Đóng" : "Phân cảnh (2–4 Shots)"}</button>
+        <div className="editor-head ex-group" data-testid="scene-shots">
+          <span className="ex-cap"><Layers size={13} /> Số ảnh cho cảnh</span>
+          <b><span>{shots.length ? `${shots.length} shot → ${shots.length} ảnh` : "1 ảnh"}</span></b>
+          <button className="mini" type="button" disabled={!prompt && !result} onClick={() => setShotsOpen((open) => !open)} data-testid="shots-toggle" title="Chia cảnh dài thành 2–4 góc máy, mỗi góc một ảnh Flow">{shotsOpen ? "Đóng" : "Chia 2–4 shot"}</button>
           {shots.length ? <button className="mini" type="button" onClick={() => setUnshot(true)}>Bỏ phân cảnh</button> : null}
         </div>
       </div>
@@ -853,7 +908,7 @@ function FlowSceneStrip({ flow, sceneId, input }: { flow: FlowHook; sceneId: str
   if (!flow.jobId || !scene) return null;
   return (
     <div className="flow-strip" data-testid="flow-strip">
-      <small>Ảnh Flow:</small>
+      <span className="ex-cap">Ảnh Flow của cảnh</span>
       {scene.images.map((image) => (
         <span key={image.file} className="flow-thumb">
           <a href={imageUrl(flow.jobId, image.file)} target="_blank" rel="noreferrer"><img src={imageUrl(flow.jobId, image.file)} alt={`Ảnh Flow cảnh ${sceneId}`} /></a>
@@ -861,7 +916,7 @@ function FlowSceneStrip({ flow, sceneId, input }: { flow: FlowHook; sceneId: str
         </span>
       ))}
       {!scene.images.length ? <small>{scene.status === "running" ? "đang vẽ…" : scene.status === "failed" ? `lỗi: ${scene.error ?? ""}` : scene.status === "skipped" ? "đã bỏ qua" : "đang chờ"}</small> : null}
-      <button className="mini" type="button" title="Tạo lại ảnh cảnh này bằng prompt hiện tại" disabled={scene.status === "running" || flow.busy} onClick={() => void flow.regen(sceneId, input?.prompt, input?.references)}><RefreshCw size={12} /> Tạo lại</button>
+      <button className="mini" type="button" title="Tạo lại ảnh cảnh này bằng prompt hiện tại" disabled={scene.status === "running" || flow.busy} onClick={() => void flow.regen(sceneId, input?.prompt, input?.references)}><RefreshCw size={12} /> Tạo lại ảnh</button>
     </div>
   );
 }

@@ -26,7 +26,7 @@ function Countdown({ at }: { at?: number }) {
   return <span> · ảnh kế tiếp sau {Math.max(0, Math.round((at - now) / 1000))} giây</span>;
 }
 
-export function FlowPanel({ flow, scenes, names, label, onClose }: { flow: FlowHook; scenes: FlowSceneInput[]; names: string[]; label: string; onClose: () => void }) {
+export function FlowPanel({ flow, scenes, names, label, onClose, mockCount = 0 }: { flow: FlowHook; scenes: FlowSceneInput[]; names: string[]; label: string; onClose: () => void; /** Số cảnh còn là prompt mô phỏng (câu mẫu). */ mockCount?: number }) {
   const status = flow.status;
   const summary = flow.summary;
   const [model, setModel] = useState("");
@@ -140,6 +140,11 @@ export function FlowPanel({ flow, scenes, names, label, onClose }: { flow: FlowH
         </div>
       </details>
 
+      {mockCount > 0 ? (
+        <p className="card-note error" role="alert" data-testid="flow-mock-warning">
+          {mockCount} cảnh đang là prompt <b>mô phỏng</b> (câu mẫu, không đọc lời thoại), ảnh tạo ra sẽ không đúng nội dung. Hãy bấm “Viết prompt cho tất cả” để có prompt thật trước khi tạo ảnh.
+        </p>
+      ) : null}
       <div className="flow-actions">
         {flow.running ? (
           <button type="button" onClick={() => void flow.cancel()}><Pause size={14} /> Dừng</button>

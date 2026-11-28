@@ -15,7 +15,13 @@ describe("Tạo ảnh Flow (giả lập) và bước 3", () => {
     const { user } = await openSample();
     await runMock(user);
     await user.click(screen.getByTestId("flow-open"));
+    // Prompt mô phỏng phải được đánh dấu rõ: ghi chú ở bước 2 và cảnh báo trong bảng Flow.
+    expect(screen.getByTestId("mock-note").textContent).toContain("mô phỏng");
+    expect(screen.getByTestId("mock-badge").textContent).toContain("MÔ PHỎNG");
+    expect(screen.getByTestId("all-prompts").textContent).toContain("20 cảnh là câu mô phỏng");
+    expect(screen.getByTestId("all-prompts-go").textContent).toContain("Tạo tất cả prompt (20 cảnh)");
     const panel = screen.getByRole("dialog", { name: "Tạo ảnh bằng Google Flow" });
+    expect(within(panel).getByTestId("flow-mock-warning").textContent).toContain("20 cảnh đang là prompt");
     await user.click(await within(panel).findByRole("button", { name: /Tạo ảnh cho 20 cảnh/ }));
     await waitFor(() => expect(within(panel).getByTestId("flow-progress").textContent).toMatch(/20\/20 cảnh có ảnh/), { timeout: 15_000 });
     expect(backend.flowDriver.calls).toHaveLength(20);
@@ -26,6 +32,7 @@ describe("Tạo ảnh Flow (giả lập) và bước 3", () => {
     await user.click(screen.getByRole("button", { name: /3\s*Tạo ảnh/ }));
     await waitFor(() => expect(document.querySelectorAll('.tile .tw img[src*="/api/flow/img/"]').length).toBe(20));
     expect(screen.getAllByTestId("tile-flow")[0].textContent).toContain("Ảnh Flow");
+    expect(screen.getAllByTestId("tile-mock")).toHaveLength(20);
     expect(screen.getByTestId("g3-zip").getAttribute("href")).toMatch(/zip$/);
     const download = document.querySelector<HTMLAnchorElement>('.tacts a[href*="download=1"]')!;
     const res = await fetch(download.getAttribute("href")!);

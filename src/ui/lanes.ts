@@ -16,6 +16,8 @@ export type ServerHealth = {
   /** 4 ký tự cuối của khóa .env (không phải toàn bộ) để người dùng nhận ra khóa server. */
   hints?: Partial<Record<KeyProvider, string>>;
   models?: { gemini: string[]; groq: string; cloudflare: string };
+  /** Server cho phép chạy Mô phỏng (STORYPROMPT_ALLOW_MOCK=1). Mặc định tắt: app thật không bao giờ tự dùng câu mẫu. */
+  mockRuns?: boolean;
 };
 
 function modelsOf(settings: Settings): string[] {

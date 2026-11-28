@@ -90,7 +90,7 @@ export function Step1({ studio, selectedId, onSelect, onRunAll, usable }: { stud
               )}
             </Dropdown>
             <div className="gbx-btns">
-              <button className="ib" type="button" title="Mô phỏng, không gọi API" aria-label="Mô phỏng" disabled={running || !studio.scenes.length} onClick={() => onRunAll("mock")}><FlaskConical size={17} /></button>
+              {studio.mockAllowed ? <button className="ib" type="button" title="Mô phỏng (thử giao diện): câu mẫu cố định, không đọc lời thoại" aria-label="Mô phỏng" disabled={running || !studio.scenes.length} onClick={() => onRunAll("mock")}><FlaskConical size={17} /></button> : null}
               <button className="ai" id="GO" type="button" disabled={running || !studio.scenes.length} onClick={() => onRunAll("live")}><Sparkles size={15} />{usable ? "Viết tiếp prompt" : "Viết prompt cho tất cả"}</button>
             </div>
           </div>

@@ -36,7 +36,7 @@ async function promptAction(user: ReturnType<typeof userEvent.setup>, id: string
 
 async function runMock(user: ReturnType<typeof userEvent.setup>) {
   await openMenu(user);
-  await user.click(screen.getByRole("menuitem", { name: "Mô phỏng" }));
+  await user.click(await screen.findByRole("menuitem", { name: /^Mô phỏng/ }));
   await waitFor(() => expect(document.querySelector(".cta.run")).toBeNull(), { timeout: 20_000 });
   await waitFor(() => expect(prompt()?.value ?? "").not.toBe(""), { timeout: 20_000 });
 }
@@ -93,6 +93,8 @@ describe("App R2: 3 bước", () => {
     // Sửa prompt → "Chưa lưu" → tự lưu.
     fireEvent.change(prompt()!, { target: { value: "A wide shot of a quiet river dock at dawn, mist over water." } });
     await waitFor(() => expect(document.querySelector(".saved")?.textContent).toMatch(/Đã lưu/), { timeout: 5_000 });
+    // Người dùng tự sửa → không còn là prompt mô phỏng.
+    expect(screen.queryByTestId("mock-note")).toBeNull();
 
     // Đổi phong cách → footer lưu trong cài đặt.
     fireEvent.change(document.querySelector<HTMLSelectElement>("#style")!, { target: { value: "webtoon" } });

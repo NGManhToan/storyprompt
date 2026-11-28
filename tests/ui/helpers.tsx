@@ -47,7 +47,8 @@ export async function menuItem(user: User, name: string | RegExp) {
 }
 
 export async function runMock(user: User) {
-  await menuItem(user, "Mô phỏng");
+  await openMenu(user);
+  await user.click(await screen.findByRole("menuitem", { name: /^Mô phỏng/ }));
   await waitFor(() => expect(document.querySelector(".cta.run")).toBeNull(), { timeout: 20_000 });
   await waitFor(() => expect(promptBox()?.value ?? "").not.toBe(""), { timeout: 20_000 });
 }

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ImagePlus, Trash2, UserPlus, Users, X } from "lucide-react";
 import type { FlowHook } from "./useFlow.js";
 import type { ProjectsHook } from "./useProjects.js";
@@ -45,9 +45,17 @@ function CharacterRow({ name, note, hasRef, refVersion, onRename, onNote, onRemo
 export function CharactersPanel({ studio, flow, projects, onClose, onRename }: { studio: Studio; flow: FlowHook; projects: ProjectsHook; onClose: () => void; onRename?: (from: string, to: string) => void }) {
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
+  // Danh sách ảnh tham chiếu trên máy chạy server: tải khi mở bảng (chưa tải xong thì chưa cảnh báo).
+  const [refsLoaded, setRefsLoaded] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void flow.refreshRefs().finally(() => { if (alive) setRefsLoaded(true); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const names = studio.knownNames;
   const notes = projects.current?.characters ?? [];
-  const hasRef = (item: string) => flow.refs.some((ref) => same(ref.name, item));
+  const hasRef = (item: string) => !refsLoaded || flow.refs.some((ref) => same(ref.name, item));
   const missing = names.filter((item) => !hasRef(item));
 
   return (

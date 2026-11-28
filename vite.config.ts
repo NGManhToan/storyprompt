@@ -22,8 +22,17 @@ export default defineConfig({
     allowedHosts: [".cursorvm.com"],
   },
   test: {
-    include: ["tests/**/*.test.ts"],
+    include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
     environment: "node",
+    setupFiles: ["tests/ui/setup.ts"],
     testTimeout: 20_000,
+    coverage: {
+      provider: "v8",
+      include: ["src/**"],
+      // main.tsx chỉ gắn <App/> vào #root (không có logic) — điểm vào duy nhất bị loại khỏi độ phủ.
+      exclude: ["src/main.tsx"],
+      reporter: ["text-summary", "json-summary"],
+      thresholds: { lines: 80 },
+    },
   },
 });

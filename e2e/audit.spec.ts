@@ -243,16 +243,19 @@ test("image add, lightbox, remove, and failed rewrite keeps the prompt", async (
   await page.locator("#prompt").fill("Keep this prompt when the provider times out.");
   await expect(page.locator(".saved")).toContainText("Đã lưu", { timeout: 8_000 });
   await page.locator("input[accept='image/*']").setInputFiles("public/fixtures/still-1.jpg");
-  await expect(page.locator(".gallery")).toBeVisible();
+  // Một ảnh: hiện trên ảnh lớn, không có dải chuyển ảnh (chỉ hiện khi từ 2 ảnh).
+  await expect(page.locator(".hero img.cur")).toBeVisible();
+  await expect(page.locator(".gallery")).toBeHidden();
   await imageMenu(page);
   await page.locator("#expand").click();
   await expect(page.locator("#lightbox")).toBeVisible();
   await page.locator("#close").click();
   await imageMenu(page);
   await page.locator(".remove-still").click();
-  await expect(page.locator(".gallery")).toBeHidden();
+  await expect(page.locator(".hero img.cur")).toHaveCount(0);
 
   await page.locator("input[accept='image/*']").setInputFiles(["public/fixtures/still-1.jpg", "public/fixtures/still-2.jpg"]);
+  await expect(page.locator(".gallery")).toBeVisible();
   await page.locator("#imageNext").click();
   await expect(page.locator("#thumbList button.active")).toHaveCount(1);
 

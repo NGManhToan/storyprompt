@@ -144,7 +144,14 @@ kbd { font: 500 11px var(--mono); padding: 2px 6px; border-radius: 6px; backgrou
 
 /* ------------------------------ layout ------------------------------ */
 .main { display: grid; grid-template-columns: 312px minmax(0, 1fr); gap: 14px; padding: 4px 20px 20px; min-height: 0; transition: grid-template-columns .4s var(--ease); }
-.main.collapsed { grid-template-columns: 0 minmax(0, 1fr); gap: 0; }
+/* Thu danh sách: cột cảnh bị ẩn hẳn (display:none) nên chỉ còn một cột; để 2 cột thì vùng làm việc rơi vào cột 0px (lỗi ô nhập co lại). */
+.main.collapsed { grid-template-columns: minmax(0, 1fr); gap: 0; }
+/* Hàng cố định: dải thông báo trống (display:none) không được kéo vùng làm việc lên hàng "auto" cao 0px. */
+.app > .top { grid-row: 1; }
+.app > .banners { grid-row: 2; }
+.app > .main { grid-row: 3; }
+.main > .side { grid-column: 1; }
+.main > .stage { grid-column: -2; }
 .card { position: relative; border-radius: 20px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line), var(--shadow); }
 .card > .h { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 52px; padding: 0 10px 0 18px; }
 .card > .h > span { display: flex; align-items: center; gap: 9px; min-width: 0; font-size: 14px; font-weight: 500; color: var(--ink2); white-space: nowrap; }

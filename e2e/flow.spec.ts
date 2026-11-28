@@ -16,7 +16,8 @@ test("nút Tạo ảnh: một nút bấm, có ô chọn ảnh nhân vật, link 
   await page.getByTestId("flow-open").click();
   const panel = page.getByRole("dialog", { name: "Tạo ảnh bằng Google Flow" });
   await expect(panel).toBeVisible();
-  await expect(panel.getByRole("button", { name: /Đăng nhập Google Flow|cửa sổ đăng nhập/ })).toBeVisible();
+  // Flow giả có thể đã "đăng nhập" sẵn (nút đăng nhập ẩn đi): chấp nhận một trong hai.
+  await expect(panel.getByRole("button", { name: /Đăng nhập Google Flow|cửa sổ đăng nhập/ }).or(panel.getByText(/Google Flow: Đã đăng nhập/))).toBeVisible();
   // Không cần mở Flow trước: nút Tạo ảnh bấm được ngay (server tự mở Chrome ẩn khi chạy). Không bấm ở đây.
   const start = panel.getByRole("button", { name: /Tạo ảnh cho \d+ cảnh/ });
   await expect(start).toBeVisible();

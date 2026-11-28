@@ -10,6 +10,7 @@ import { buildShotPrompt, parseShots, SHOT_SYSTEM, type ShotCount, type ShotTask
 import { autoSplitContentFocus } from "../../core/script/textSplitter.js";
 import { countWords } from "../../core/script/textAnalysis.js";
 import { browserGeminiKey } from "../assistant/api.js";
+import { buildDialoguePrompt, DIALOGUE_SYSTEM, mockDialogue, parseDialogue, type DialogueAction, type DialogueLine } from "../../core/dialogueAi.js";
 import { sharedLimiter } from "../geminiLimiter.js";
 import type { UsageStore } from "../jobLanes.js";
 import { generateJson, SCRIPT_MODELS, streamText, synthesize, TTS_MODEL, TTS_VOICES, type StreamEvent } from "./gemini.js";
@@ -325,6 +326,29 @@ export async function handleScriptApi(request: Request, options: ScriptOptions):
     } catch (error) {
       const status = error instanceof ProviderError && error.status === 429 ? 429 : 502;
       return json({ error: error instanceof Error ? error.message : "Phân cảnh lỗi." }, status);
+    }
+  }
+
+  if (path === "/api/script/dialogue" && method === "POST") {
+    const body = ((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+    const action: DialogueAction | null = body.action === "polish" || body.action === "translate" ? body.action : null;
+    const lines: DialogueLine[] = (Array.isArray(body.lines) ? body.lines : [])
+      .slice(0, 60)
+      .map((item) => (item ?? {}) as Record<string, unknown>)
+      .map((item) => ({ speaker: str(item.speaker, 40), text: str(item.text, 600).trim() }))
+      .filter((line) => line.text);
+    if (!action) return json({ error: "Thiếu action (polish hoặc translate)." }, 400);
+    if (!lines.length) return json({ error: "Cảnh chưa có lời thoại." }, 400);
+    const started = Date.now();
+    try {
+      if (isMock(options.env)) return json({ lines: parseDialogue(mockDialogue(action, lines), lines), stats: { model: "mock", ms: Date.now() - started, inputTokens: 0, outputTokens: 0 } });
+      const picked = pickKey(options, body);
+      if (!picked) return json({ error: "Chưa có khóa Gemini: đặt GEMINI_API_KEY trong .env hoặc thêm khóa trong Cài đặt." }, 400);
+      const out = await generateJson({ apiKey: picked.key, models: modelsFrom(body), system: DIALOGUE_SYSTEM, prompt: buildDialoguePrompt(action, lines), signal: request.signal, fetchImpl: options.fetchImpl, limiter: sharedLimiter(options.usage, picked.usageKey) });
+      return json({ lines: parseDialogue(out.text, lines), stats: { model: out.model, ms: Date.now() - started, inputTokens: out.inputTokens, outputTokens: out.outputTokens } });
+    } catch (error) {
+      const status = error instanceof ProviderError && error.status === 429 ? 429 : 502;
+      return json({ error: error instanceof Error ? error.message : "Gemini lỗi." }, status);
     }
   }
 

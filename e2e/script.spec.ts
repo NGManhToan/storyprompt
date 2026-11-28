@@ -107,9 +107,10 @@ test("kịch bản → cảnh → phân cảnh 3 shot (xác nhận) → Flow đ�
 
   // Tạo prompt (mock) cho tất cả cảnh.
   await page.locator("#rewrite").waitFor();
-  await page.getByRole("button", { name: "Mô phỏng" }).click();
-  await expect(page.getByRole("button", { name: "Dừng" })).toBeHidden({ timeout: 60_000 });
-  await expect(page.getByRole("button", { name: "Mô phỏng" })).toBeVisible();
+  await page.locator("#more").click();
+  await page.locator("#runMock").click();
+  await expect(page.locator(".cta.run")).toBeHidden({ timeout: 60_000 });
+  await expect(page.locator("#export")).toBeVisible();
   await expect.poll(async () => page.locator("#prompt").inputValue(), { timeout: 60_000 }).not.toBe("");
   await expect(page.getByTestId("flow-open")).toBeEnabled({ timeout: 60_000 });
 

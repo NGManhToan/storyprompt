@@ -667,6 +667,15 @@ export function useStudio() {
     return stored;
   }
 
+  /** Sửa lời thoại / mốc thời gian của cảnh (bước 2 giao diện R2), lưu bản nháp để lượt viết prompt sau dùng lời đã sửa. */
+  async function editScene(sceneId: string, patch: Partial<Pick<Scene, "source" | "start" | "end" | "timeRange" | "durationSeconds">>) {
+    if (!scenes.some((item) => item.sceneId === sceneId)) return false;
+    const updated = scenes.map((item) => (item.sceneId === sceneId ? { ...item, ...patch } : item));
+    setScenes(updated);
+    if (!project) return true;
+    return saveCheckpoint({ id: project, fileName, savedAt: Date.now(), scenes: updated, knownNames, bible: bible ?? undefined, results, logs, report: report ?? undefined, masterScript: masterScript || undefined });
+  }
+
   /** Lưu phân cảnh 2–4 shot (null = bỏ phân cảnh, quay về 1 ảnh/cảnh). */
   async function applyShots(map: Record<string, SceneShot[] | null>) {
     const ids = Object.keys(map);
@@ -795,6 +804,7 @@ export function useStudio() {
     saveEdit,
     applyEdits,
     applyShots,
+    editScene,
     ingestScript,
     jobSpec,
     jobKeys,

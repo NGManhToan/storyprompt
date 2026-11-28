@@ -12,7 +12,8 @@ test("quản lý khóa API: thêm, che, kiểm tra, tắt, xoá, giữ sau khi t
     await route.fulfill({ json: { ok: true, status: 200, message: "Key dùng được.", models: 7 } });
   });
   await page.goto("/");
-  await page.getByTitle("Cài đặt").click();
+  await page.locator("#more").click();
+  await page.getByRole("menuitem", { name: "Cài đặt" }).click();
   const keys = page.locator(".keys");
   await expect(keys).toBeVisible();
 
@@ -57,7 +58,8 @@ test("quản lý khóa API: thêm, che, kiểm tra, tắt, xoá, giữ sau khi t
   // tắt + tải lại vẫn còn
   await row.getByRole("checkbox").first().uncheck();
   await page.reload();
-  await page.getByTitle("Cài đặt").click();
+  await page.locator("#more").click();
+  await page.getByRole("menuitem", { name: "Cài đặt" }).click();
   const again = page.locator(".keys .key-row", { hasText: "gsk_…1234" });
   await expect(again.getByRole("checkbox").first()).not.toBeChecked();
 
@@ -72,6 +74,7 @@ test("key lưu trong localStorage v2 cũ được chuyển sang danh sách", asy
   });
   await page.route("**/api/health", (route) => route.fulfill({ json: { ok: true, gemini: false, groq: false, cloudflare: false } }));
   await page.goto("/");
-  await page.getByTitle("Cài đặt").click();
+  await page.locator("#more").click();
+  await page.getByRole("menuitem", { name: "Cài đặt" }).click();
   await expect(page.locator(".keys .key-row", { hasText: "AIza…1234" })).toBeVisible();
 });

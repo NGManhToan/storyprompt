@@ -147,7 +147,7 @@ export function saveSettings(settings: Settings) {
 
 export function loadTheme(): "dark" | "light" {
   const stored = localStorage.getItem(THEME_KEY);
-  return stored === "dark" ? "dark" : "light";
+  return stored === "light" ? "light" : "dark";
 }
 
 export function saveTheme(theme: "dark" | "light") {

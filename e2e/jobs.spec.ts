@@ -41,7 +41,8 @@ test("lịch sử chạy: liệt kê, mở lại, tải Flow/JSON", async ({ pag
   const id = await createMockJob(request, "lich-su.srt");
   await waitDone(request, id);
   await page.goto("/");
-  await page.getByTitle("Lịch sử chạy").click();
+  await page.locator("#more").click();
+  await page.getByRole("menuitem", { name: "Lịch sử chạy" }).click();
   const row = page.getByTestId("job-row").filter({ hasText: "lich-su.srt" });
   await expect(row).toBeVisible();
   await expect(row).toContainText("10/10");

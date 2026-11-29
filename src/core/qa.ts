@@ -48,6 +48,7 @@ export const QA_LABEL: Record<string, string> = {
   unnamedCharacter: "Người không tên",
   castAbsent: "Nhân vật không có trong cảnh",
   castMissing: "Thiếu nhân vật",
+  observerShot: "@You đứng nhìn người khác",
   castInconsistent: "Nhân vật không khớp",
   untaggedName: "Tên chưa gắn @",
   borrowedAction: "Mượn hành động cảnh bên",

@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { normalizeVisibleCast } from "../src/core/cast.js";
 import { toFlowSheet } from "../src/core/export.js";
 import { composeFlowPrompt, DEFAULT_CHARACTERS, FLOW_STYLE_FOOTER, referencesFor, WEBTOON_FOOTER, softenBannedLight, tagCast } from "../src/core/flow.js";
-import { buildSceneRequest } from "../src/core/prompts.js";
+import { buildSceneRequest, shotQuota, styleExamples } from "../src/core/prompts.js";
 import type { Scene, SceneDraft, SceneResult, SceneTask } from "../src/core/types.js";
 import { emptyResult } from "../src/core/types.js";
 import { inferPresence } from "../src/core/cast.js";
-import { retryFeedback, validateDraft } from "../src/core/validators.js";
+import { observerName, retryFeedback, validateDraft } from "../src/core/validators.js";
 
 const ROSTER = DEFAULT_CHARACTERS;
 
@@ -145,6 +145,14 @@ describe("AI Studio conventions", () => {
     expect(check(`First-person POV ${BASE}`, ["You"])).toEqual([]);
   });
 
+  it("rejects the narrator watching another named person and asks for that person alone", () => {
+    const rejections = check("Over-the-shoulder shot from behind @You looking at Garrett leaning against a nearby store kiosk with cards", ["You"]);
+    expect(rejections.map((item) => item.code)).toContain("observerShot");
+    expect(retryFeedback(rejections)).toMatch(/Show Garrett alone/);
+    expect(observerName("Medium shot of Garrett leaning against a store kiosk with stiff posture")).toBeNull();
+    expect(observerName("Medium shot of @You looking at @You in the mirror")).toBeNull();
+  });
+
   it("rejects emotion words and cinematic-drama lighting", () => {
     for (const bad of [
       "First-person POV of @You's hand picking up the phone while dread settles over the wooden desk in soft daylight from the window by the laptop.",
@@ -177,6 +185,14 @@ describe("AI Studio conventions", () => {
     const noYou = buildSceneRequest({ tasks: [task], knownNames: ["Derek"], maxOutputTokens: 4096, temperature: 0.7 });
     expect(noYou.promptText).toContain("STYLE EXAMPLES");
     expect(noYou.promptText).not.toContain("@You");
+    // Tên của video mẫu chỉ giữ khi kịch bản đang viết có tên đó.
+    expect(noYou.promptText).not.toContain("Garrett");
+    expect(noYou.promptText).toContain("placeholder");
+    const same = styleExamples(["You"], "you noticed Garrett at the kiosk");
+    expect(same).toContain("Medium shot of Garrett");
+    expect(same).toContain("same video");
+    expect(shotQuota(44)).toMatch(/about 25 close-up B-Roll/);
+    expect(shotQuota(3)).toBe("");
   });
 
   it("adds --ar only when asked", () => {

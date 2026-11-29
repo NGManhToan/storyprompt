@@ -1,7 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildScenes, chunkFixed } from "../src/core/chunk.js";
+import { buildScenes, chunkFixed, outroStart } from "../src/core/chunk.js";
 import { buildSceneRequest, SYSTEM_SCENES } from "../src/core/prompts.js";
+
+const clock = (seconds: number) => {
+  const ms = Math.round(seconds * 1000);
+  const pad = (value: number, size = 2) => String(value).padStart(size, "0");
+  return `${pad(Math.floor(ms / 3_600_000))}:${pad(Math.floor(ms / 60_000) % 60)}:${pad(Math.floor(ms / 1000) % 60)},${pad(ms % 1000, 3)}`;
+};
 
 const timed = [
   { start: 0, end: 3, text: "Lan đặt ấm trà xuống bàn." },
@@ -17,6 +23,29 @@ describe("chunking from the AI Studio cutter", () => {
     expect(scenes[0].cutReason).toMatch(/8s/);
     expect(scenes[1].source).toContain("Minh mở cửa");
     expect(scenes[1].source).toContain("Mưa vẫn rơi");
+  });
+
+  it("dense narration: same scene count, each subtitle line in exactly one scene, outro folded into the last scene", () => {
+    const lines = Array.from({ length: 60 }, (_, index) => ({ start: index * 2, end: index * 2 + 1.9, text: `line ${index} about money` }));
+    lines[56].text = "if this essay gave you a quiet space a like helps";
+    lines[58].text = "subscribe to join me for the next essay";
+    const scenes = chunkFixed(lines, 8);
+    expect(scenes).toHaveLength(15);
+    const all = scenes.flatMap((scene) => scene.source.split(/(?=line \d+ )|(?=if this essay)|(?=subscribe)/).map((part) => part.trim()).filter(Boolean));
+    expect(all).toHaveLength(60);
+    expect(new Set(all).size).toBe(60);
+    expect(scenes[14].source).toContain("subscribe");
+    expect(scenes[0].source.startsWith("line 0 ")).toBe(true);
+    expect(scenes[0].start).toBe("00:00");
+    expect(outroStart(lines)).toBe(56);
+    expect(outroStart(lines.slice(0, 50))).toBe(50);
+  });
+
+  it("uses the reference file's grouping on the user's SRT (177 scenes, scene 1 = first three lines)", () => {
+    const cues = Array.from({ length: 461 }, (_, index) => `${index + 1}\n${clock(index * 3.06)} --> ${clock(index * 3.06 + 2.9)}\nline ${index}`);
+    const parsed = buildScenes(cues.join("\n\n"), { kind: "srt", mode: "fixed", duration: 8 });
+    expect(parsed.scenes).toHaveLength(177);
+    expect(parsed.scenes.every((scene) => scene.source.trim().length > 0)).toBe(true);
   });
 
   it("keeps heading scenes for a screenplay file", () => {

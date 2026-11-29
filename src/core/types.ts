@@ -10,6 +10,7 @@ export type SceneStatus =
 export type RejectionCode =
   | "castAbsent"
   | "castMissing"
+  | "observerShot"
   | "castInconsistent"
   | "unnamedCharacter"
   | "borrowedAction"

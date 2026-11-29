@@ -44,6 +44,15 @@ export const DRAMA_LIGHT =
 /** Thay You bằng "a hand"/"a person" là sai quy tắc @You của AI Studio. */
 const HAND_STAND_IN = /\b(?:a|an|some)\s+(?:hand|hands|pair of hands)\b|\b(?:follows|shows|captures|watches)\s+hands?\b/i;
 
+/** "@You looking at Garrett": file mẫu luôn cho người được kể đứng một mình trong khung. */
+const OBSERVER =
+  /@You\b[^,.]{0,40}?\b(?:looking(?: over| up| across)? at|watching|observing|glancing(?: over)? at|listening to|staring at|facing|turning toward)\s+@?([A-Z][a-z]+)\b/;
+
+export function observerName(prompt: string): string | null {
+  const match = OBSERVER.exec(prompt);
+  return match && match[1] !== "You" ? match[1] : null;
+}
+
 export type Verdict = { ok: boolean; rejections: Rejection[] };
 
 /** "no people present", "nobody", "without anyone"… là phủ định, không phải thêm người lạ vào khung. */
@@ -221,6 +230,11 @@ export function validateDraft(
     }
   }
 
+  const watched = observerName(prompt);
+  if (watched) {
+    rejections.push({ code: "observerShot", detail: `${watched}` });
+  }
+
   // Cảnh có "you" vẫn có thể là B-Roll đồ vật (file mẫu: ~60% cảnh là B-Roll); chỉ bắt khi có nhân vật roster khác.
   if (!cast.length && presence.present.some((name) => !eqName(name, "You"))) {
     rejections.push({
@@ -297,6 +311,9 @@ export function retryFeedback(rejections: Rejection[]): string {
       case "incompleteEnding":
       case "truncated":
         lines.add("End the prompt with a complete sentence and a period.");
+        break;
+      case "observerShot":
+        lines.add(`Show ${item.detail} alone, e.g. "Medium shot of ${item.detail} ...": do not frame the narrator watching or looking at ${item.detail}. Remove You from visible_cast.`);
         break;
       case "unnamedCharacter":
         lines.add("Do not add unnamed people (man, woman, someone, crowd). Use roster names only, or show no person.");

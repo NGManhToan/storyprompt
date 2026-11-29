@@ -134,7 +134,7 @@ Return JSON only, matching the schema. No markdown.
 Write one object for every requested scene_id. Do not skip an id. Do not invent ids.
 
 PROMPT FORM (most important):
-prompt: ONE short English phrase of 14 to 24 words (hard limit 12-28). No ending period. No lighting, time-of-day color, mood or art-style words: code appends the style and light.
+prompt: ONE short English phrase of 14 to 24 words (hard limit 12-28). No ending period. No art-style or mood words: code appends the style. Only wide shots may end with a short plain daylight phrase ("in soft morning light").
 Start with exactly one shot opener, then the subject and the concrete visual of THIS scene's line:
 - "Close-up B-Roll shot of ..." the object, document, phone screen, app alert, statement, receipt, chart, calendar or calculator that the line is about.
 - "Medium shot of <Name> ..." a person doing a physical action or holding/looking at something.
@@ -142,9 +142,9 @@ Start with exactly one shot opener, then the subject and the concrete visual of 
 - "Over-the-shoulder shot from behind <Name> ..." looking at a document, screen or another person.
 - "First-person POV of <Name>'s hand ..." rare: only when the line is about the narrator's hand handling an object (a wrench, a pen, a card).
 - "Overhead flat-lay B-Roll shot of ..." several objects spread on a table; "Wide map cutaway of ..." for geography.
-Put "Flashback " in front of the opener (for example "Flashback medium shot of ...", "Flashback wide exterior shot of ...", "Flashback close-up B-Roll shot of ...") whenever the line tells an earlier part of someone's history: years ago, at age N, back then, used to, when he started, his first job, a past purchase or past decision. Use the prefix for scenes that picture a specific past moment, past document or past purchase; general lessons or explanations told during a backstory are NOT flashbacks. A story with backstory has roughly one flashback scene in eight, never long unbroken runs.
+Put "Flashback " in front of the opener (for example "Flashback medium shot of ...", "Flashback wide exterior shot of ...", "Flashback close-up B-Roll shot of ...") whenever the line tells an earlier part of someone's history: years ago, at age N, back then, used to, when he started, his first job, a past purchase or past decision. Backstory sections ("you remembered", "years prior", "years ago", "at 26", "for four years", "he had purchased") get the prefix on the scenes that picture that past: the people, places and documents of that earlier time. Present-day explanation and the present-day setting are not flashbacks. Use the prefix mostly on medium and wide shots of people and places in that past; a close-up B-Roll of a document or figure normally stays a plain "Close-up B-Roll shot of" even inside a backstory (about one flashback in five is a close-up). In a story with backstory roughly one scene in eight is a flashback.
 
-SHOT MIX per 100 scenes (aim for it across the batch): about 58 close-up B-Roll, 18 medium shots, 9 wide interior/exterior/establishing shots, 5 over-the-shoulder, 2 first-person POV hand shots, plus the occasional overhead flat-lay or map. First-person POV and over-the-shoulder are rare accents, not defaults. The narrator appears in only about 20 of 100 scenes. Give each new place (store, parking lot, apartment, office, street, kitchen) one wide establishing shot when the story first reaches it.
+SHOT MIX per 100 scenes: about 56 close-up B-Roll, 16 medium shots, 9 wide interior/exterior/establishing shots, 4 over-the-shoulder, 2 first-person POV hand shots, plus the occasional overhead flat-lay or map. The narrator appears in about 20 of 100 scenes. Wide shots also work as a breather on short abstract lines ("the trigger and the immediate contract reality", "11 years ago"): show the place the story is in, such as the store, the home, the apartment, the street or the kitchen. Give each new place one wide establishing shot when the story first reaches it.
 
 WHAT TO SHOW:
 Most narration in a video essay is explanation, numbers and consequences: show it as a close-up B-Roll of the concrete object the line talks about, and put the exact figures from the source into the object (for example "a statement highlighting a 28.49% variable rate on $39,400", "a pay stub showing a $46,000 salary", "a chart showing a 3.4% shortfall"). Whenever the line contains a dollar amount, percentage, age, count or date, copy it exactly into the prompt. Roughly half or more of all scenes are B-Roll.
@@ -159,6 +159,7 @@ ROSTER names have reference images. Tag a roster character on camera with an at-
 People named in the source who are NOT on the roster (for example a neighbor or coworker called Garrett) are written by their plain name with no at-sign, and may appear on camera when the line is about them. Never replace a named person with "a man", "a woman", "a person" or "someone".
 Never describe skin, face, hair, body or clothes of people. Do not write hex color codes. Age is allowed only as a story fact ("at age twenty-seven").
 Anyone who is only heard, called, texted or emailed is NOT in frame: show the phone or screen instead.
+Channel outro lines (like, subscribe, comment below, see you in the next essay) are not visuals: show the story's last visual moment or a calm wide shot of the current place.
 
 CUTAWAY:
 When this scene's line is about a named person doing something, show that person, not the narrator. Off-screen and voice-over speakers stay out of frame.
@@ -316,23 +317,56 @@ function likelyHint(present: string[]): string {
   return you ? `${list}; the narrator "you" is mentioned: show the narrator only for a visible physical action in this line, otherwise B-Roll` : list;
 }
 
-export function styleExamples(knownNames: string[]): string {
+/**
+ * Cặp mẫu (câu kể → prompt) lấy nguyên từ file prompt "đúng ý" của bạn (29/11, video Garrett).
+ * Gửi trong promptText (không nằm trong SYSTEM_SCENES). Tên Garrett chỉ giữ khi kịch bản đang viết có Garrett,
+ * nếu không thì đổi thành tên giữ chỗ và cấm dùng lại.
+ */
+const REFERENCE_PAIRS: Array<[string, string, boolean]> = [
+  ["at 9:40 Saturday morning you stood at the local appliance service desk and placed a 386 dollar receipt", "Medium shot of @You standing calmly at an appliance service counter placing a paper receipt into a folder", true],
+  ["for a replacement washer pump into your folder", "First-person POV of @You's hand sliding a receipt for a washer pump into an open folder on the service counter", true],
+  ["only to glance over and see Garrett a 38 year old regional sales lead staring at a banking app notification", "Medium shot of Garrett standing near the service area looking down at a banking app notification on his smartphone screen", false],
+  ["warning him of an imminent credit limit adjustment that single digital notification signaled the expiration of his promotional 0% window", "Close-up B-Roll shot of a smartphone screen displaying a credit limit adjustment alert and promotional window expiration notice on a counter", false],
+  ["immediately activating a 28.49% variable rate on $39,400 of rolled over balance transfers", "Close-up B-Roll shot of a credit card balance transfer statement highlighting a 28.49% variable rate on $39,400 beside a pen", false],
+  ["the trigger and the immediate contract reality", "Wide interior shot of a bright appliance store service desk with warranty binders and shelving in warm morning light", false],
+  ["while you were still at the counter confirming the warranty terms on the new pump", "Over-the-shoulder shot from behind @You at the service counter reviewing a warranty sheet beside a replacement washer pump box", true],
+  ["you noticed Garrett leaning against the adjacent kiosk his posture rigid as he toggled between three different credit card applications on his phone", "Medium shot of Garrett leaning against a store kiosk with stiff posture while switching between credit card apps on his phone", false],
+  ["that pushed his balance from $24,000 up to 39,000", "Wide interior shot of a modern living room and kitchen dining space with updated lighting and fixtures", false],
+  ["he consistently hit his sales quotas and managed a territory of 12 states", "Wide map cutaway B-Roll shot of a 12-state regional sales territory with route pins on a desk table", false],
+  ["you remembered meeting Garrett four years prior when he had first received his promotion to regional sales lead", "Flashback medium shot of Garrett at an office desk celebrating a promotion to regional sales lead with a folder", false],
+  ["he had purchased a new luxury vehicle", "Flashback wide exterior shot of a new luxury sedan parked in a paved driveway in morning light", false],
+  ["he had routed his commission checks into lifestyle upgrades assuming his quarterly bonuses", "Flashback medium shot of Garrett walking past restaurant tables and shopping bags with a relaxed grin", false],
+  ["and triggering a 28.49% variable rate that generated $935 a month in interest alone", "Close-up B-Roll shot of a monthly interest calculation showing $935 in interest charges on a statement", false],
+  ["you recalled your own experience 12 years prior at 26 you had taken out a personal loan for $5,000", "Flashback medium shot of @You at age twenty-six holding moving boxes near a personal loan agreement for $5,000", true],
+  ["thinking that the low monthly payments meant the debt was manageable", "Flashback close-up B-Roll shot of a monthly loan payment schedule showing low initial installments beside an empty savings line", false],
+  ["you kept your lifestyle static routing the surplus into tax advantaged accounts like a 4 0 1 k and a Roth IRA", "Close-up B-Roll shot of retirement and investment account statements for a 401(k) and Roth IRA on a desk", false],
+  ["11 years ago your financial baseline looked nothing", "Wide interior shot of a modest one-bedroom apartment living area in soft morning light", false],
+  ["you were 27 years old earning $46,000 a year", "Flashback medium shot of @You at age twenty-seven seated at a small table reviewing a $46,000 salary pay stub", true],
+  ["your groceries were $320 and your used compact car payment was $240", "Close-up B-Roll shot of a grocery list totaling $320 alongside a $240 compact car payment slip", false],
+  ["for four years you spent Saturday mornings doing inventory audits for a local hardware distributor", "Flashback medium shot of @You counting shelves during a Saturday morning hardware distributor inventory audit", true],
+  ["when a sharp market downturn", "Wide shot of a calm home workspace in daylight as a market chart on a screen shows a sharp downturn", false],
+  ["you set your laptop aside", "Wide shot of a calm home kitchen and laundry room doorway in bright Saturday morning light", false],
+  ["you pick up your socket wrench align the new pump with the mounting bracket and tighten the first bolt", "First-person POV of @You's hand holding a socket wrench and aligning a pump bracket inside a washer cabinet", true],
+];
+
+export function styleExamples(knownNames: string[], storyText = ""): string {
   const you = knownNames.some((name) => name.toLowerCase() === "you");
-  const rows = [
-    you ? "Medium shot of @You standing at a bakery counter sliding a signed lease renewal into a manila folder" : "",
-    "Medium shot of Marcus standing beside a delivery van looking down at an overdraft alert on his phone screen",
-    "Close-up B-Roll shot of a phone screen displaying a rent increase notice and a payment due reminder on a counter",
-    "Close-up B-Roll shot of an auto loan statement highlighting a 17.9% rate on a $31,200 balance beside a pen",
-    "Wide interior shot of a small neighborhood bakery with flour sacks, a register and bread racks",
-    you ? "Over-the-shoulder shot from behind @You at a kitchen table reviewing a utility bill beside a calculator" : "",
-    "Medium shot of Marcus leaning against the van with stiff posture while scrolling through three payment apps",
-    "Close-up B-Roll shot of a monthly revenue chart showing a 6.2% drop and a highlighted missed sales target",
-    "Overhead flat-lay B-Roll shot of two store cards, grocery receipts, concert tickets and a gym invoice spread on a table",
-    "Flashback medium shot of Marcus at age twenty-four carrying new furniture boxes into an apartment with a relaxed grin",
-    "Flashback wide exterior shot of a quiet strip mall parking lot at dawn with a single delivery van",
-    you ? "First-person POV of @You's hand tapping a transfer button for $250 into a savings account on a phone" : "",
-  ].filter(Boolean);
-  return `STYLE EXAMPLES (a different story; copy the FORM, length and shot mix, never these objects, names or numbers):\n${rows.map((row) => `- ${row}`).join("\n")}`;
+  const sameStory = /\bGarrett\b/.test(storyText);
+  const rename = (text: string) => (sameStory ? text : text.replace(/\bGarrett\b/g, "Marcus"));
+  const rows = REFERENCE_PAIRS.filter(([, , needsYou]) => you || !needsYou).map(
+    ([line, prompt]) => `- line: "${rename(line)}"\n  prompt: ${rename(prompt)}`,
+  );
+  const note = sameStory
+    ? "These pairs come from the user's approved file for this same video: match this exact style, framing mix and level of detail."
+    : 'These pairs come from the user\'s approved file for another video: match the style, framing mix and level of detail, never its objects or numbers. "Marcus" is a placeholder: never write it, use the names in THIS story.';
+  return `STYLE EXAMPLES (line -> prompt). ${note}\n${rows.join("\n")}`;
+}
+
+/** Tỷ lệ khung hình theo file mẫu, đổi ra số cảnh của lô này. */
+export function shotQuota(count: number): string {
+  if (count < 8) return "";
+  const share = (part: number) => Math.max(1, Math.round((count * part) / 177));
+  return `SHOT MIX FOR THIS BATCH of ${count} scenes (from the user's file): about ${share(100)} close-up B-Roll, ${share(29)} medium shots, ${share(15)} wide interior/exterior/establishing shots, ${share(7)} over-the-shoulder, ${share(4)} first-person POV, and about ${share(21)} scenes with the "Flashback " prefix (mostly medium or wide shots) when the batch tells backstory, none if it does not. Show the narrator (@You) in at most ${share(36)} scenes; every other line is B-Roll, a wide shot or another named person.`;
 }
 
 export function buildSceneRequest(args: {
@@ -365,7 +399,8 @@ export function buildSceneRequest(args: {
         : "",
     bibleBlock(args.bible),
     `Write exactly ${args.tasks.length} scene object(s), one per scene_id: ${args.tasks.map((task) => task.sceneId).join(", ")}. Never repeat a scene_id. Skip nothing.`,
-    styleExamples(args.knownNames),
+    styleExamples(args.knownNames, [context ?? "", master?.text ?? "", ...args.tasks.map((task) => task.source)].join("\n")),
+    shotQuota(args.tasks.length),
     `Each prompt: ${PROMPT_TARGET_WORDS} English words (hard limit ${PROMPT_MIN_WORDS}-${PROMPT_MAX_WORDS}), one phrase, no ending period, no light or style words — count before answering.`,
     args.tasks.map((task) => renderTask(task, args.knownNames)).join("\n\n"),
   ]

@@ -71,11 +71,58 @@ function makeScene(index: number, source: string, start: number, end: number, cu
   };
 }
 
+/** Lời kêu gọi cuối video (like, đăng ký, bình luận…): file prompt mẫu không vẽ cảnh nào cho phần này. */
+const OUTRO =
+  /\b(?:subscribe|subscribing|a like helps|hit (?:the )?like|like (?:and|this video)|comments? below|in the comments|your perspective below|this (?:essay|video) gave you|next (?:essay|video)|join me for|until then|see you (?:next|in the))\b/i;
+
+/** Chỉ số dòng đầu của đoạn kết kêu gọi (trong 12% cuối), hoặc độ dài mảng nếu không có. */
+export function outroStart(lines: { text: string }[]): number {
+  const from = Math.floor(lines.length * 0.88);
+  for (let index = from; index < lines.length; index += 1) {
+    if (OUTRO.test(lines[index].text)) return index;
+  }
+  return lines.length;
+}
+
+/**
+ * Lời kể dày (mỗi cảnh ≥ ~1,5 dòng phụ đề, không có khoảng lặng dài): giữ đúng số cảnh = thời lượng / 8 giây
+ * nhưng mỗi dòng phụ đề thuộc đúng MỘT cảnh và chia đều theo thời gian phần nội dung, đoạn kêu gọi cuối gộp vào cảnh cuối.
+ * Đo trên file mẫu của bạn (177 cảnh): lệch trung bình 1,3 cảnh so với mẫu, cách cũ lệch 3,6 cảnh.
+ */
+function chunkNarration(lines: TimedLine[], count: number, duration: number): Scene[] | null {
+  const spoken = lines.filter((line) => line.text);
+  if (spoken.length < count * 1.5) return null;
+  for (let index = 1; index < spoken.length; index += 1) {
+    if (spoken[index].start - spoken[index - 1].end > duration) return null;
+  }
+  let end = outroStart(spoken);
+  if (end < count) end = spoken.length;
+  const t0 = spoken[0].start;
+  const t1 = spoken[end - 1].end;
+  const starts = [0];
+  let cursor = 1;
+  for (let index = 1; index < count; index += 1) {
+    const target = t0 + ((t1 - t0) * index) / count;
+    const min = starts[index - 1] + 1;
+    const max = end - (count - index);
+    cursor = Math.max(cursor, min);
+    while (cursor < max && Math.abs(spoken[cursor + 1].start - target) <= Math.abs(spoken[cursor].start - target)) cursor += 1;
+    starts.push(Math.min(cursor, max));
+  }
+  return starts.map((from, index) => {
+    const to = index + 1 < starts.length ? starts[index + 1] : spoken.length;
+    const part = spoken.slice(from, to);
+    return makeScene(index + 1, part.map((line) => line.text).join(" "), part[0].start, part[part.length - 1].end, `Cố định ${duration}s`);
+  });
+}
+
 export function chunkFixed(lines: TimedLine[], durationSeconds = 8): Scene[] {
   if (!lines.length) return [];
   const duration = evenDuration(durationSeconds);
   const last = Math.max(...lines.map((line) => line.end));
   const count = Math.max(1, Math.ceil(last / duration));
+  const narration = chunkNarration(lines, count, duration);
+  if (narration) return narration;
   const scenes: Scene[] = [];
   for (let index = 0; index < count; index += 1) {
     const start = index * duration;

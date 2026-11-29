@@ -48,6 +48,14 @@ const HAND_STAND_IN = /\b(?:a|an|some)\s+(?:hand|hands|pair of hands)\b|\b(?:fol
 const OBSERVER =
   /@You\b[^,.]{0,40}?\b(?:looking(?: over| up| across)? at|watching|observing|glancing(?: over)? at|listening to|staring at|facing|turning toward)\s+@?([A-Z][a-z]+)\b/;
 
+/** "@Garrett" khi Garrett không có trong roster → "Garrett" (quy ước file mẫu: người ngoài roster không gắn @). */
+export function untagForeign(prompt: string, knownNames: string[]): string {
+  return prompt.replace(/@([A-Z][\p{L}'-]*)/gu, (whole, name: string) => {
+    const base = name.replace(/'s$/, "");
+    return knownNames.some((item) => eqName(item, base)) ? whole : name;
+  });
+}
+
 export function observerName(prompt: string): string | null {
   const match = OBSERVER.exec(prompt);
   return match && match[1] !== "You" ? match[1] : null;
@@ -205,7 +213,9 @@ export function validateDraft(
 
   for (const name of cast) {
     // Người kể "You" được lên hình ở bất kỳ cảnh nào (file mẫu: bạn quỳ cạnh máy giặt ở cảnh kết).
-    if (!eqName(name, "You") && !presence.present.some((item) => eqName(item, name))) {
+    // Người ngoài roster (vd. Garrett) viết tên thường và được lên hình khi câu kể về họ, kể cả khi câu chỉ nói "he".
+    const onRoster = knownNames.some((item) => eqName(item, name));
+    if (onRoster && !eqName(name, "You") && !presence.present.some((item) => eqName(item, name))) {
       rejections.push({
         code: "castAbsent",
         detail: `${name} không đứng trong cảnh này (chỉ được nhắc hoặc đã rời khung).`,

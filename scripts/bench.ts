@@ -121,7 +121,7 @@ const output = await runPipeline({
   signal: controller.signal,
   scenes,
   knownNames,
-  settings: { batchSize, concurrency, maxAttempts: 3, maxOutputTokens: 16384, bible: false, prefix: "", footer: "", fullScript: true, contextScenes: 4 },
+  settings: { batchSize, concurrency, maxAttempts: 3, maxOutputTokens: 16384, bible: false, prefix: "", footer: "", fullScript: true, contextScenes: 4, plan: !process.argv.includes("--no-plan") },
   lanes: slots.map((slot) => slot.provider),
   slots,
   onProgress: (event) => {

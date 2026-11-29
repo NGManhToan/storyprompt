@@ -111,6 +111,7 @@ export function sanitizeSettings(raw: Record<string, unknown> = {}): JobSettings
     temperature: num(raw.temperature, 0.7, 0, 2),
     bible: bool(raw.bible, false),
     fullScript: bool(raw.fullScript, true),
+    plan: bool(raw.plan, true),
     contextScenes: Math.round(num(raw.contextScenes, 4, 0, 10)),
     topic: str(raw.topic, "", 500),
     protagonist: str(raw.protagonist, "", 500),

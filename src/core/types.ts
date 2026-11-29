@@ -83,12 +83,14 @@ export type SceneTask = {
   likelyPresent: string[];
   neighbors: { sceneId: string; title: string; source: string }[];
   feedback?: string;
+  /** Dòng kế hoạch từ lượt lập kế hoạch (loại khung, chủ thể, Flashback). */
+  plan?: string;
 };
 
 export type ProviderLane = "gemini" | "groq" | "cloudflare" | "mock";
 
 export type GenerateRequest = {
-  kind: "bible" | "scenes";
+  kind: "bible" | "scenes" | "plan";
   systemText: string;
   promptText: string;
   responseSchema: Record<string, unknown>;
@@ -160,7 +162,7 @@ export type RequestLog = {
   /** Nhãn khóa (không phải giá trị) khi lane có nhiều khóa. */
   key?: string;
   model: string;
-  kind: "bible" | "scenes";
+  kind: "bible" | "scenes" | "plan";
   sceneIds: string[];
   attempt: number;
   finishReason: string;
@@ -243,6 +245,8 @@ export type RunSettings = {
   fullScript?: boolean;
   /** Số cảnh mỗi phía đưa vào cửa sổ ngữ cảnh. */
   contextScenes?: number;
+  /** Lượt lập kế hoạch cả kịch bản trước khi viết (theo tỷ lệ file mẫu). */
+  plan?: boolean;
   topic?: string;
   protagonist?: string;
 };

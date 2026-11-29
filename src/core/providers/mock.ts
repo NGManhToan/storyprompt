@@ -112,6 +112,18 @@ export function createMockProvider(options?: {
         rateLimited = true;
         throw new ProviderError("mock 429", { status: 429, lane: "mock", retryAfterMs: 25 });
       }
+      if (request.kind === "plan") {
+        const ids = [...request.promptText.matchAll(/^(\d{3}): /gm)].map((match) => match[1]);
+        const shots = ["broll", "medium", "broll", "wide", "broll"];
+        const payload = { scenes: ids.map((id, index) => ({ id, shot: shots[index % shots.length], subject: index % 5 === 1 ? "you" : "object", flashback: index % 9 === 4 })) };
+        return {
+          text: JSON.stringify(payload),
+          finishReason: "STOP",
+          model: "mock-storyprompt",
+          lane: "mock",
+          usage: { promptTokens: 200, outputTokens: 20 * ids.length, totalTokens: 200 + 20 * ids.length },
+        };
+      }
       if (request.kind === "bible") {
         const names = (request.promptText.match(/ROSTER:\s*([^\n]+)/)?.[1] ?? "")
           .split(",")

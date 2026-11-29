@@ -55,7 +55,7 @@ export function buildGroqBody(model: string, request: GenerateRequest, useSchema
     response_format: useSchema
       ? {
           type: "json_schema",
-          json_schema: { name: request.kind === "bible" ? "story_bible" : "scene_prompts", schema: request.responseSchema, strict: false },
+          json_schema: { name: request.kind === "bible" ? "story_bible" : request.kind === "plan" ? "scene_plan" : "scene_prompts", schema: request.responseSchema, strict: false },
         }
       : { type: "json_object" },
     messages: [

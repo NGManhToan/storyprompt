@@ -95,6 +95,7 @@ export function SettingsDrawer({ studio, onClose }: { studio: ReturnType<typeof 
           <label className="switch"><input type="checkbox" checked={settings.useCloudflare} onChange={(event) => set({ ...settings, useCloudflare: event.target.checked })} /><span>Cloudflare</span></label>
         </div>
         <label className="switch"><input type="checkbox" checked={settings.directBrowser} onChange={(event) => set({ ...settings, directBrowser: event.target.checked })} /><span>Gọi Gemini trực tiếp</span></label>
+        <label className="switch"><input type="checkbox" checked={settings.plan !== false} onChange={(event) => set({ ...settings, plan: event.target.checked })} /><span>Lập kế hoạch khung hình cả kịch bản trước (theo file mẫu)</span></label>
         <label className="switch"><input type="checkbox" checked={settings.fullScript !== false} onChange={(event) => set({ ...settings, fullScript: event.target.checked })} /><span>Gửi ngữ cảnh lân cận (±{settings.contextScenes ?? 4} cảnh)</span></label>
         <label className="switch"><input type="checkbox" checked={settings.bible} onChange={(event) => set({ ...settings, bible: event.target.checked })} /><span>Story bible</span></label>
         <KeyManager settings={settings} set={set} health={studio.health} />

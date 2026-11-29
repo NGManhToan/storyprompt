@@ -246,6 +246,7 @@ function renderTask(task: SceneTask, knownNames: string[] = []): string {
     offFrame.length ? `OFF-FRAME (only heard, called, messaged or mentioned; do NOT name or show): ${offFrame.join(", ")}` : "",
     "SOURCE (only this text belongs to this scene; source_anchor must be copied verbatim from it):",
     task.source,
+    task.plan ?? "",
     task.feedback ? `PREVIOUS DRAFT REJECTED: ${task.feedback}` : "",
     neighbors ? `NEIGHBOR CONTEXT\n${neighbors}` : "",
   ]
@@ -400,7 +401,9 @@ export function buildSceneRequest(args: {
     bibleBlock(args.bible),
     `Write exactly ${args.tasks.length} scene object(s), one per scene_id: ${args.tasks.map((task) => task.sceneId).join(", ")}. Never repeat a scene_id. Skip nothing.`,
     styleExamples(args.knownNames, [context ?? "", master?.text ?? "", ...args.tasks.map((task) => task.source)].join("\n")),
-    shotQuota(args.tasks.length),
+    args.tasks.some((task) => task.plan)
+      ? "Each scene below carries a PLAN line from the storyboard planner who read the whole script: use exactly that opener, Flashback prefix and subject."
+      : shotQuota(args.tasks.length),
     `Each prompt: ${PROMPT_TARGET_WORDS} English words (hard limit ${PROMPT_MIN_WORDS}-${PROMPT_MAX_WORDS}), one phrase, no ending period, no light or style words — count before answering.`,
     args.tasks.map((task) => renderTask(task, args.knownNames)).join("\n\n"),
   ]

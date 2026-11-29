@@ -1,4 +1,4 @@
-import { extractNames, inferPresence, normalizeVisibleCast } from "./cast.js";
+import { eqName, extractNames, inferPresence, normalizeVisibleCast } from "./cast.js";
 import { softenBannedLight, tagCast } from "./flow.js";
 import { isAbortError } from "./errors.js";
 import {
@@ -29,7 +29,8 @@ import type {
   StoryBible,
 } from "./types.js";
 import { clamp, emptyResult } from "./types.js";
-import { canonSceneId, repairEnding, retryFeedback, validateDraft, visualKey } from "./validators.js";
+import { balancePlan, buildPlanRequest, fitPlan, parsePlan, planLine, type ScenePlan } from "./plan.js";
+import { canonSceneId, untagForeign, repairEnding, retryFeedback, validateDraft, visualKey } from "./validators.js";
 
 /** Lô lớn nhất: free tier giới hạn theo SỐ REQUEST (RPM/RPD), nên ít request lớn có lợi hơn nhiều request nhỏ. */
 export const MAX_BATCH = 48;
@@ -248,6 +249,41 @@ export async function runPipeline(input: PipelineInput): Promise<RunOutput> {
     else fatal = error instanceof Error ? error.message : "Story bible thất bại.";
   }
 
+  // Lượt lập kế hoạch (một request đọc cả kịch bản): loại khung / chủ thể / Flashback cho từng cảnh theo tỷ lệ file mẫu.
+  // Lỗi thì viết tiếp không có kế hoạch, không dừng cả lượt.
+  let plan = new Map<string, ScenePlan>();
+  const pending = scenes.filter((scene) => {
+    const row = byId.get(scene.sceneId)!;
+    return row.status !== "accepted" && row.status !== "edited";
+  });
+  if (!fatal && !cancelled && input.settings.plan && !only && pending.length >= 8) {
+    try {
+      input.onProgress?.({ type: "status", label: "Đang lập kế hoạch khung hình cho cả kịch bản" });
+      const request = buildPlanRequest({ scenes, knownNames, maxOutputTokens: input.settings.maxOutputTokens });
+      const planCall = await router.call(request, 1);
+      plan = balancePlan(parsePlan(planCall.response.text, scenes.map((scene) => scene.sceneId)), scenes.length);
+      pushLog({
+        id: crypto.randomUUID(),
+        at: now(),
+        lane: planCall.response.lane,
+        model: planCall.response.model,
+        kind: "plan",
+        sceneIds: [],
+        attempt: 1,
+        finishReason: planCall.response.finishReason,
+        promptTokens: planCall.response.usage.promptTokens,
+        outputTokens: planCall.response.usage.outputTokens,
+        totalTokens: planCall.response.usage.totalTokens,
+        latencyMs: planCall.latencyMs,
+        status: plan.size ? "ok" : "error",
+        rejections: [],
+      });
+    } catch (error) {
+      if (isAbortError(error)) cancelled = true;
+      plan = new Map();
+    }
+  }
+
   let attempt = 1;
   while (!fatal && !cancelled && attempt <= maxAttempts) {
     const queue = scenes.filter((scene) => {
@@ -273,6 +309,7 @@ export async function runPipeline(input: PipelineInput): Promise<RunOutput> {
           likelyPresent: inferPresence(scene.source, knownNames).present,
           neighbors: neighborsOf(scenes, scene),
           feedback: previous.rejections.length ? retryFeedback(previous.rejections) : undefined,
+          plan: planLine(fitPlan(plan.get(scene.sceneId), inferPresence(scene.source, knownNames).present, knownNames), knownNames) || undefined,
         };
       });
       await lock(async () => {
@@ -409,7 +446,11 @@ export async function runPipeline(input: PipelineInput): Promise<RunOutput> {
             let first: { draft: SceneDraft; rejections: Rejection[] } | null = null;
             for (const row of rows) {
               const repaired = repairEnding(row.prompt);
-              const candidate = { ...row, prompt: softenBannedLight(repaired.prompt), visible_cast: normalizeVisibleCast(row.visible_cast, knownNames) };
+              const candidate = {
+                ...row,
+                prompt: untagForeign(softenBannedLight(repaired.prompt), knownNames),
+                visible_cast: normalizeVisibleCast(row.visible_cast, knownNames).filter((name) => knownNames.some((item) => eqName(item, name))),
+              };
               const verdict = validateDraft(candidate, task, knownNames, neighborPrompts(task), seenKeys());
               if (verdict.ok) {
                 draft = candidate;

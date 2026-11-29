@@ -71,6 +71,8 @@ export const defaultSettings: Settings = {
   bible: false,
   temperature: 0.7,
   fullScript: true,
+  // Lập kế hoạch khung hình cả kịch bản trước khi viết (theo tỷ lệ file mẫu).
+  plan: true,
   contextScenes: 4,
   topic: "",
   protagonist: "",

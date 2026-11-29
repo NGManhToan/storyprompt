@@ -13,9 +13,9 @@ const scheduler = () => createScheduler({ rpm: 1_000, tpm: 5_000_000, rpd: 10_00
 const scene = (id: string, source: string): Scene => ({ sceneId: id, title: `T${id}`, heading: "", source, start: "", end: "", cueIndexes: [1] });
 
 const LIVE_TEXT: Record<string, string> = {
-  "001": "Wide shot of the quiet kitchen early on a gray winter Monday, a round wall clock above the old oak table showing eight oh three while soft daylight falls across the empty chairs and the counter.",
-  "002": "Medium shot of @You sitting at the scratched old oak kitchen table, typing a configuration file line by line on a laptop beside a ceramic mug in soft morning daylight from the window.",
-  "003": "Medium shot of @Derek inside his car at the parking garage boom barrier, holding his badge to the sensor while the barrier arm stays down under plain overhead light in the concrete garage.",
+  "001": "Wide shot of the quiet kitchen on a gray winter Monday with a wall clock showing eight oh three above the oak table",
+  "002": "Medium shot of @You sitting at the scratched oak kitchen table typing a configuration file on a laptop beside a mug",
+  "003": "Medium shot of @Derek in his car at the parking garage barrier holding his badge to the sensor while the arm stays down",
 };
 
 /** Lane "thật" giả lập: trả JSON hợp lệ nhưng gắn nhãn gemini, ghi lại cảnh được yêu cầu. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { draftFromTask } from "../src/core/providers/mock.js";
 import type { SceneTask } from "../src/core/types.js";
-import { countWords } from "../src/core/types.js";
+import { countWords, PROMPT_MAX_WORDS, PROMPT_MIN_WORDS } from "../src/core/types.js";
 import { visualKey } from "../src/core/validators.js";
 
 describe("mock prompts stay unique past the first twenty scenes", () => {
@@ -20,8 +20,8 @@ describe("mock prompts stay unique past the first twenty scenes", () => {
       const key = visualKey(draft.environment, draft.prompt);
       expect(keys.has(key), sceneId).toBe(false);
       keys.add(key);
-      expect(countWords(draft.prompt)).toBeGreaterThanOrEqual(28);
-      expect(countWords(draft.prompt)).toBeLessThanOrEqual(42);
+      expect(countWords(draft.prompt)).toBeGreaterThanOrEqual(PROMPT_MIN_WORDS);
+      expect(countWords(draft.prompt)).toBeLessThanOrEqual(PROMPT_MAX_WORDS);
     }
   });
 });

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { extractNames } from "../core/cast.js";
 import { buildScenes, type ChunkMode } from "../core/chunk.js";
 import { buildExport, type ExportKind } from "../core/exportKinds.js";
-import { FLOW_STYLE_FOOTER } from "../core/flow.js";
+import { WEBTOON_FOOTER } from "../core/flow.js";
 import { isMockResult, runPipeline } from "../core/pipeline.js";
 import type { RequestLog, RunReport, RunSettings, Scene, SceneResult } from "../core/types.js";
 import { clamp, emptyResult } from "../core/types.js";
@@ -115,7 +115,7 @@ export function sanitizeSettings(raw: Record<string, unknown> = {}): JobSettings
     topic: str(raw.topic, "", 500),
     protagonist: str(raw.protagonist, "", 500),
     prefix: str(raw.prefix, "", 4_000),
-    footer: str(raw.footer, FLOW_STYLE_FOOTER, 4_000),
+    footer: str(raw.footer, WEBTOON_FOOTER, 4_000),
     aspectRatio: str(raw.aspectRatio, "16:9", 12),
     arSuffix: bool(raw.arSuffix, false),
     extraNames: str(raw.extraNames, "", 1_000),

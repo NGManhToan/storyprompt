@@ -298,7 +298,7 @@ export function App() {
   const flowLabel = flow.summary && flow.running ? `Ảnh ${flow.summary.done}/${flow.summary.total}` : "Tạo ảnh";
   const isFixture = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("fixture");
   const prompt = selected ? drafts[selected.sceneId] ?? (selectedResult?.prompt || (selected.sceneId === "001" && isFixture ? FIXTURE_PROMPT : "")) : "";
-  const styleId = STYLES.find((item) => item.footer === studio.settings.footer)?.id ?? "flat";
+  const styleId = STYLES.find((item) => item.footer === studio.settings.footer)?.id ?? "webtoon";
 
   /* ---------- autosave ---------- */
   // studio/selected đổi danh tính mỗi lần render (Flow, job nền, link chia sẻ đều poll), nên đọc qua ref:

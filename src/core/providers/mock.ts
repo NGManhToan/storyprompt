@@ -30,15 +30,19 @@ const PAD = ["still", "quiet", "clear", "steady", "measured", "grounded"];
 
 export type MockFail = "language" | "omit" | "always-language";
 
+const PROMPT_MIN_MOCK = 16;
+const PROMPT_MAX_MOCK = 24;
+
 function fit(text: string): string {
   const words = text.replace(/[.!?]/g, "").split(/\s+/).filter(Boolean);
   let index = 0;
-  while (words.length < 30) {
+  while (words.length < PROMPT_MIN_MOCK) {
     words.push(PAD[index % PAD.length]);
     index += 1;
   }
-  while (words.length > 40) words.pop();
-  return `${words.join(" ")}.`;
+  while (words.length > PROMPT_MAX_MOCK) words.pop();
+  // Cụm ngắn không dấu chấm, như file prompt mẫu (code nối khối phong cách bằng dấu phẩy).
+  return words.join(" ").replace(/,$/, "");
 }
 
 export function pickAnchor(source: string): string {
@@ -63,17 +67,12 @@ export function draftFromTask(task: SceneTask, knownNames: string[]) {
       : present.length === 1
         ? present[0]
         : `${present.slice(0, -1).join(", ")} and ${present[present.length - 1]}`;
-  const body = who ? `${who} ${motion}` : `The quiet room showing ${motion}`;
+  const body = who ? `${who} ${motion}` : `the quiet room ${motion}`;
   const angleCycle = ["First-person POV", "Detail close-up", "Medium shot", "Wide shot"];
-  const anglePhrase = [
-    "point of view at eye level with shallow focus and a practical lamp",
-    "detail close up at eye level with shallow focus and a practical lamp",
-    "medium shot at eye level with shallow focus and a practical lamp",
-    "wide shot at eye level with shallow focus and a practical lamp",
-  ];
+  const anglePhrase = ["First-person POV of", "Close-up B-Roll shot of", "Medium shot of", "Wide shot of"];
   const angleIndex = (Math.max(number, 1) - 1) % angleCycle.length;
   const angle = angleCycle[angleIndex];
-  const prompt = fit(`${body}, ${anglePhrase[angleIndex]}`);
+  const prompt = fit(`${anglePhrase[angleIndex]} ${body}`);
   return {
     scene_id: task.sceneId,
     title: task.title?.trim() || `Scene ${task.sceneId}`,
@@ -157,7 +156,7 @@ export function createMockProvider(options?: {
             : [],
         ).present;
         const draft = draftFromTask(task, names);
-        if (countWords(draft.prompt) < 28) draft.prompt = fit(`${draft.prompt} still quiet clear`);
+        if (countWords(draft.prompt) < PROMPT_MIN_MOCK) draft.prompt = fit(`${draft.prompt} still quiet clear`);
         scenes.push(draft);
       }
       return {

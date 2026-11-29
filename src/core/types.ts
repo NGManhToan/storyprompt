@@ -266,6 +266,11 @@ export function hashString(value: string): string {
   return (h >>> 0).toString(16).padStart(8, "0");
 }
 
+/** Độ dài prompt cảnh (theo file mẫu của người dùng: 14–25 từ, trung bình ~17). */
+export const PROMPT_MIN_WORDS = 12;
+export const PROMPT_MAX_WORDS = 28;
+export const PROMPT_TARGET_WORDS = "14-24";
+
 export function countWords(text: string): number {
   return text
     .trim()

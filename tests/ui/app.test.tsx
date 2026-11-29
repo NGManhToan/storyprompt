@@ -98,8 +98,8 @@ describe("App R2: 3 bước", () => {
     expect(screen.queryByTestId("mock-note")).toBeNull();
 
     // Đổi phong cách → footer lưu trong cài đặt.
-    fireEvent.change(document.querySelector<HTMLSelectElement>("#style")!, { target: { value: "webtoon" } });
-    await waitFor(() => expect(localStorage.getItem("storyprompt.settings.v4") ?? "").toContain("webtoon"));
+    fireEvent.change(document.querySelector<HTMLSelectElement>("#style")!, { target: { value: "flat" } });
+    await waitFor(() => expect(localStorage.getItem("storyprompt.settings.v4") ?? "").toContain("Flat 2D cartoon"));
 
     // Xoá prompt cần xác nhận.
     await promptAction(user, "clear");

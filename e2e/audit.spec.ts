@@ -86,8 +86,8 @@ test("empty drop, clipboard, edit survival, clear, style, nav, theme", async ({ 
   await page.locator("#copy").click();
   await expect.poll(async () => page.evaluate(() => navigator.clipboard.readText())).toContain("Clipboard sentence");
 
-  await page.locator("#style").selectOption("webtoon");
-  await expect.poll(async () => page.evaluate(() => localStorage.getItem("storyprompt.settings.v4") || "")).toContain("webtoon");
+  await page.locator("#style").selectOption("flat");
+  await expect.poll(async () => page.evaluate(() => localStorage.getItem("storyprompt.settings.v4") || "")).toContain("Flat 2D cartoon");
 
   await moreMenu(page);
   await page.getByTitle("Báo cáo").click();

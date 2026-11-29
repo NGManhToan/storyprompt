@@ -1,4 +1,4 @@
-import { DEFAULT_CHARACTERS, FLOW_STYLE_FOOTER } from "../core/flow.js";
+import { DEFAULT_CHARACTERS, FLOW_STYLE_FOOTER, WEBTOON_FOOTER } from "../core/flow.js";
 import type { Checkpoint } from "../core/pipeline.js";
 import { DEFAULT_LIMITS } from "../core/laneLimits.js";
 import { keysFromLegacy, type StoredKey } from "../core/keys.js";
@@ -33,6 +33,8 @@ export type Settings = RunSettings & {
   aspectRatio: string;
   /** Thêm "--ar 16:9" cuối prompt (kiểu Midjourney của AI Studio). Flow không cần, nên mặc định tắt. */
   arSuffix: boolean;
+  /** Đã đổi một lần sang hậu tố webtoon của file mẫu. */
+  styleV3?: boolean;
   /** true khi đã chuyển mặc định lane mới (Gemini chính, Cloudflare dự phòng, Groq tắt). */
   lanesV2?: boolean;
 };
@@ -73,12 +75,14 @@ export const defaultSettings: Settings = {
   topic: "",
   protagonist: "",
   prefix: "",
-  footer: FLOW_STYLE_FOOTER,
+  // Theo file prompt mẫu của bạn (29/11): hậu tố webtoon + "--ar 16:9".
+  footer: WEBTOON_FOOTER,
   // Tên khớp ảnh nhân vật bạn tải lên Flow (You.png, Derek.jpg, Chloe.jpg, Julian.jpg, Arthur.jpg).
   extraNames: DEFAULT_CHARACTERS.join(", "),
   aspectRatio: "16:9",
-  arSuffix: false,
+  arSuffix: true,
   lanesV2: true,
+  styleV3: true,
 };
 
 const SETTINGS_KEY = "storyprompt.settings.v4";
@@ -108,8 +112,15 @@ export function migrateSettings(raw: LegacyShape): Settings {
     merged.useGroq = false;
     merged.lanesV2 = true;
   }
-  // Hậu tố webtoon cũ (mặc định trước đây) → khối phong cách theo ảnh nhân vật.
-  if (merged.footer === LEGACY_FOOTER) merged.footer = defaultSettings.footer;
+  // 29/11: file prompt mẫu của bạn dùng hậu tố webtoon + "--ar 16:9" → đổi một lần mặc định cũ (2D phẳng / webtoon ", 16:9") sang đó.
+  // Chọn lại "2D phẳng" sau đó vẫn giữ (cờ styleV3).
+  if (raw.styleV3 !== true) {
+    if (merged.footer === FLOW_STYLE_FOOTER || merged.footer === LEGACY_FOOTER) {
+      merged.footer = WEBTOON_FOOTER;
+      merged.arSuffix = true;
+    }
+    merged.styleV3 = true;
+  }
   return merged;
 }
 

@@ -1,7 +1,7 @@
 import { eqName, inferPresence, mentionsName, normalizeVisibleCast } from "./cast.js";
 import type { Rejection, SceneDraft, SceneTask } from "./types.js";
 import { stripHandSkin } from "./flow.js";
-import { countWords } from "./types.js";
+import { countWords, PROMPT_MAX_WORDS, PROMPT_MIN_WORDS, PROMPT_TARGET_WORDS } from "./types.js";
 
 const STOP = new Set([
   "a", "an", "the", "and", "or", "but", "with", "into", "onto", "from", "over", "under",
@@ -28,14 +28,14 @@ const OVERLAY =
 const READABLE =
   /\b(?:sign|letter|note|screen|page|banner)\b[^.]{0,48}\b(?:reads|says|reading)\b|\b(?:showing|displaying|reading|with|bearing)\s+the\s+(?:text|words?)\b|\bin\s+(?:\w+\s+){0,2}letters\b/i;
 const DANGLING =
-  /\b(?:and|or|but|with|to|of|for|the|a|an|in|on|at|from|into|onto)\s*[.!?]$/i;
+  /\b(?:and|or|but|with|to|of|for|the|a|an|in|on|at|from|into|onto)\s*[.!?]?$/i;
 
 /**
  * Cảm xúc là nhãn, không phải hình ảnh (kịch bản gốc cũng cấm "panic", "dread", "frantic"…).
  * Ảnh 2D phẳng chỉ cần hành động và tư thế.
  */
 export const EMOTION_WORDS =
-  /\b(?:dread(?:ful|ing)?|panic(?:ked|king|ky)?|worr(?:y|ied|ies|ying)|fear(?:s|ful|fully)?|afraid|scared|frighten(?:ed|ing)?|anxi(?:ous|ety)|nervous(?:ly)?|terrif(?:ied|ying)|terror|horror|horrified|hysteri(?:a|cal)|despair(?:ing)?|desperat(?:e|ely|ion)|agon(?:y|ized|izing)|anguish(?:ed)?|frantic(?:ally)?|distress(?:ed)?|stress(?:ed|ful)?|tens(?:e|ion)|sorrow(?:ful)?|grief|sad(?:ness|ly)?|angry|anger|furious|shock(?:ed|ing)?|overwhelm(?:ed|ing)|helpless(?:ness)?|dismay(?:ed)?|unease|uneasy|apprehensi(?:on|ve))\b/i;
+  /\b(?:dread(?:ful|ing)?|panic(?:ked|king|ky)?|worr(?:y|ied|ies|ying)|fear(?:s|ful|fully)?|afraid|scared|frighten(?:ed|ing)?|anxi(?:ous|ety)|nervous(?:ly)?|terrif(?:ied|ying)|terror|horror|horrified|hysteri(?:a|cal)|despair(?:ing)?|desperat(?:e|ely|ion)|agon(?:y|ized|izing)|anguish(?:ed)?|frantic(?:ally)?|distress(?:ed)?|stress(?:ed|ful)?|sorrow(?:ful)?|grief|sad(?:ness|ly)?|angry|anger|furious|shock(?:ed|ing)?|overwhelm(?:ed|ing)|helpless(?:ness)?|dismay(?:ed)?|unease|uneasy|apprehensi(?:on|ve))\b/i;
 
 /** Ánh sáng kịch tính kiểu điện ảnh: lệch phong cách 2D phẳng, ít đổ bóng. */
 export const DRAMA_LIGHT =
@@ -55,20 +55,15 @@ export function hasUnnamedCharacter(prompt: string): boolean {
 }
 
 /**
- * Sửa kết câu khi model chỉ quên dấu chấm (finish_reason = stop).
- * Không sửa khi câu thật sự cụt: kết bằng dấu phẩy, dấu ba chấm hoặc từ nối — những trường hợp đó vẫn bị loại.
- * Dữ liệu C# live-60: 70/72 lỗi "truncated" đến từ phản hồi finish_reason = stop, tức là báo nhầm.
+ * Chuẩn hoá kết cụm theo file prompt mẫu: cụm cảnh không có dấu chấm cuối (code nối ", <khối phong cách>").
+ * Model lỡ thêm một dấu chấm thì bỏ đi (fixed = true). Câu thật sự cụt (dấu phẩy, ba chấm, từ nối) giữ nguyên để validator loại.
  */
 export function repairEnding(prompt: string): { prompt: string; fixed: boolean } {
   const text = (prompt ?? "").replace(/\s+$/u, "");
   if (!text) return { prompt: text, fixed: false };
-  if (/[.!?]["”’)]*$/.test(text)) return { prompt: text, fixed: false };
-  if (/(?:…|\.\.\.)$/.test(text) || /[,:;\-–—(]$/.test(text)) return { prompt: text, fixed: false };
-  if (/\b(?:and|or|but|with|to|of|for|the|a|an|in|on|at|from|into|onto|while|as)$/i.test(text)) {
-    return { prompt: text, fixed: false };
-  }
-  if (!/[\p{L}\p{N}"”’)]$/u.test(text)) return { prompt: text, fixed: false };
-  return { prompt: `${text}.`, fixed: true };
+  if (/(?:…|\.\.\.)$/.test(text)) return { prompt: text, fixed: false };
+  if (/[\p{L}\p{N}%)]\.$/u.test(text)) return { prompt: text.slice(0, -1), fixed: true };
+  return { prompt: text, fixed: false };
 }
 
 function looseNorm(value: string): string {
@@ -145,12 +140,12 @@ export function validateDraft(
   }
 
   const words = countWords(stripHandSkin(prompt));
-  if (words < 28 || words > 42) {
-    rejections.push({ code: "wordCount", detail: `Prompt có ${words} từ. Cần 28–42 từ.` });
+  if (words < PROMPT_MIN_WORDS || words > PROMPT_MAX_WORDS) {
+    rejections.push({ code: "wordCount", detail: `Prompt có ${words} từ. Cần ${PROMPT_MIN_WORDS}–${PROMPT_MAX_WORDS} từ.` });
   }
 
+  // Prompt là một cụm ngắn, không bắt buộc dấu chấm cuối (code nối khối phong cách bằng dấu phẩy).
   if (
-    !/[.!?]$/.test(prompt) ||
     /(?:…|\.\.\.)\s*$/.test(prompt) ||
     /[,:;]\s*$/.test(prompt) ||
     DANGLING.test(prompt)
@@ -200,7 +195,8 @@ export function validateDraft(
   }
 
   for (const name of cast) {
-    if (!presence.present.some((item) => eqName(item, name))) {
+    // Người kể "You" được lên hình ở bất kỳ cảnh nào (file mẫu: bạn quỳ cạnh máy giặt ở cảnh kết).
+    if (!eqName(name, "You") && !presence.present.some((item) => eqName(item, name))) {
       rejections.push({
         code: "castAbsent",
         detail: `${name} không đứng trong cảnh này (chỉ được nhắc hoặc đã rời khung).`,
@@ -225,7 +221,8 @@ export function validateDraft(
     }
   }
 
-  if (!cast.length && presence.present.length) {
+  // Cảnh có "you" vẫn có thể là B-Roll đồ vật (file mẫu: ~60% cảnh là B-Roll); chỉ bắt khi có nhân vật roster khác.
+  if (!cast.length && presence.present.some((name) => !eqName(name, "You"))) {
     rejections.push({
       code: "castMissing",
       detail: `Cảnh có ${presence.present.join(", ")} nhưng visible_cast đang trống.`,
@@ -288,9 +285,9 @@ export function retryFeedback(rejections: Rejection[]): string {
       case "wordCount": {
         const words = Number(/(\d+)/.exec(item.detail)?.[1] ?? 0);
         lines.add(
-          words && words < 28
-            ? `The prompt had ${words} words; it must be 30-40 words (hard limit 28-42). Add concrete visual detail from THIS scene's source: subject, action, setting, light.`
-            : `The prompt had ${words || "too many"} words; it must be 30-40 words (hard limit 28-42). Cut filler, keep the action.`,
+          words && words < PROMPT_MIN_WORDS
+            ? `The prompt had ${words} words; it must be ${PROMPT_TARGET_WORDS} words (hard limit ${PROMPT_MIN_WORDS}-${PROMPT_MAX_WORDS}). Add the concrete object, figure or action from THIS scene's source.`
+            : `The prompt had ${words || "too many"} words; it must be ${PROMPT_TARGET_WORDS} words (hard limit ${PROMPT_MIN_WORDS}-${PROMPT_MAX_WORDS}). Cut light, setting filler and adjectives; keep shot opener, subject and object.`,
         );
         break;
       }

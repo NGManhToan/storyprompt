@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanCharacters, handleProjectsApi, isProjectsPath, ProjectStore } from "../src/server/projects.js";
+import { readFileSync } from "node:fs";
+import { FLOW_STYLE_FOOTER, WEBTOON_FOOTER } from "../src/core/flow.js";
 
 const dirs: string[] = [];
 const temp = () => {
@@ -126,5 +128,25 @@ describe("dự án: kịch bản tự viết", () => {
     expect(store.update(copy.id, { script: "x".repeat(4_000_001) })).toBeUndefined();
     store.remove(copy.id);
     expect(store.script(copy.id)).toBeNull();
+  });
+});
+
+describe("dự án: đổi phong cách mặc định cũ một lần", () => {
+  it("phong cách 2D phẳng cũ → webtoon của file mẫu, giữ phong cách riêng, không đổi lại lần sau", () => {
+    const root = temp();
+    const dir = join(root, "p");
+    mkdirSync(dir);
+    const base = { createdAt: 1, updatedAt: 1, fileName: "a.srt", characters: [] };
+    writeFileSync(join(dir, "projects.json"), JSON.stringify({ projects: [
+      { ...base, id: "a", name: "A", style: { prefix: "", footer: FLOW_STYLE_FOOTER } },
+      { ...base, id: "b", name: "B", style: { prefix: "", footer: "my own" } },
+    ] }));
+    const store = new ProjectStore(dir);
+    const styles = store.list().map((item) => item.style?.footer);
+    expect(styles).toContain(WEBTOON_FOOTER);
+    expect(styles).toContain("my own");
+    expect(JSON.parse(readFileSync(join(dir, "projects.json"), "utf8")).styleV3).toBe(true);
+    store.update("a", { style: { prefix: "", footer: FLOW_STYLE_FOOTER } });
+    expect(new ProjectStore(dir).list().find((item) => item.id === "a")?.style?.footer).toBe(FLOW_STYLE_FOOTER);
   });
 });

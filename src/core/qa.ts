@@ -2,6 +2,7 @@ import { eqName } from "./cast.js";
 import { softenBannedLight, stripHandSkin, tagCast } from "./flow.js";
 import { pickAnchor } from "./providers/mock.js";
 import type { Rejection, Scene, SceneResult } from "./types.js";
+import { PROMPT_MAX_WORDS, PROMPT_MIN_WORDS } from "./types.js";
 import { repairEnding, validateDraft, visualKey } from "./validators.js";
 
 /**
@@ -38,7 +39,7 @@ export const APPEARANCE_WORDS =
   /\b(?:hair(?:ed|cut|style)?|blonde?|brunette|redhead|bald|beard(?:ed)?|mustache|moustache|freckles?|skin\s+tone|(?:blue|green|brown|hazel|grey|gray)\s+eyes|wearing|wears|worn|dressed|dress(?:es)?|outfit|shirt|t-shirt|jacket|blazer|hoodie|sweater|skirt|jeans|trousers|suit|uniform|necklace|earrings|makeup|lipstick)\b/i;
 
 export const QA_LABEL: Record<string, string> = {
-  wordCount: "Sai độ dài (28–42 từ)",
+  wordCount: `Sai độ dài (${PROMPT_MIN_WORDS}–${PROMPT_MAX_WORDS} từ)`,
   incompleteEnding: "Câu cụt",
   overlayText: "Có chữ trên hình",
   appearanceOverride: "Sai tên @ / mã màu",

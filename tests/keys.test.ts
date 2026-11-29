@@ -8,6 +8,7 @@ import type { GenerateResponse, Provider } from "../src/core/types.js";
 import { testKey } from "../src/server/api.js";
 import { buildLanes, buildSlots, laneCredentials, type ServerHealth } from "../src/ui/lanes.js";
 import { defaultSettings, migrateSettings, type Settings } from "../src/ui/storage.js";
+import { FLOW_STYLE_FOOTER, WEBTOON_FOOTER } from "../src/core/flow.js";
 
 const SECRET = "AQ.fakeKeyForTestsOnly1234567890abcd";
 const ACCOUNT = "0123456789abcdef0123456789abcdef";
@@ -238,5 +239,18 @@ describe("Flow defaults", () => {
     expect(migrated.footer).toBe(defaultSettings.footer);
     expect(migrated.aspectRatio).toBe("16:9");
     expect(migrateSettings({ extraNames: "Lan, Minh" } as Partial<Settings>).extraNames).toBe("Lan, Minh");
+  });
+
+  it("switches the old flat default once to the reference webtoon block with --ar, then keeps the user's choice", () => {
+    expect(defaultSettings.footer).toBe(WEBTOON_FOOTER);
+    expect(defaultSettings.arSuffix).toBe(true);
+    const once = migrateSettings({ footer: FLOW_STYLE_FOOTER, arSuffix: false } as Partial<Settings>);
+    expect(once.footer).toBe(WEBTOON_FOOTER);
+    expect(once.arSuffix).toBe(true);
+    expect(once.styleV3).toBe(true);
+    const chosen = migrateSettings({ footer: FLOW_STYLE_FOOTER, arSuffix: false, styleV3: true } as Partial<Settings>);
+    expect(chosen.footer).toBe(FLOW_STYLE_FOOTER);
+    expect(chosen.arSuffix).toBe(false);
+    expect(migrateSettings({ footer: "my own style" } as Partial<Settings>).footer).toBe("my own style");
   });
 });

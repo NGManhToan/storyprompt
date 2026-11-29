@@ -33,13 +33,13 @@ export const TOOLS: FunctionDecl[] = [
   {
     name: "qa_scan",
     description:
-      "Run the rule checker on prompts (free, no AI): wrong length (must be 28-42 words), missing/unknown @names, face/hair/clothes descriptions, emotion or dramatic-light words, readable text, duplicates, location continuity. Returns issues per scene. The result is also shown to the user as a report.",
+      "Run the rule checker on prompts (free, no AI): wrong length (must be 12-28 words), missing/unknown @names, face/hair/clothes descriptions, emotion or dramatic-light words, readable text, duplicates, location continuity. Returns issues per scene. The result is also shown to the user as a report.",
     parameters: { type: "object", properties: { from: { type: "string" }, to: { type: "string" } } },
   },
   {
     name: "propose_prompt_edits",
     description:
-      "Show the user a diff preview of rewritten prompts. Nothing is saved until the user presses Apply. Each prompt must be the full new scene sentence (28-42 English words) following PROMPT RULES, not a fragment.",
+      "Show the user a diff preview of rewritten prompts. Nothing is saved until the user presses Apply. Each prompt must be the full new scene phrase (12-28 English words, shot opener first, no ending period) following PROMPT RULES, not a fragment.",
     parameters: {
       type: "object",
       properties: {
@@ -81,7 +81,7 @@ export const TOOLS: FunctionDecl[] = [
       type: "object",
       properties: {
         scene_id: { type: "string" },
-        prompt: { type: "string", description: "Full new prompt sentence with the user's change applied (28-42 English words)." },
+        prompt: { type: "string", description: "Full new prompt phrase with the user's change applied (12-28 English words)." },
         instruction: { type: "string", description: "The user's change, in Vietnamese." },
       },
       required: ["scene_id", "prompt", "instruction"],

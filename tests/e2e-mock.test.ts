@@ -7,7 +7,7 @@ import { runPipeline } from "../src/core/pipeline.js";
 import { buildGeminiBody } from "../src/core/prompts.js";
 import { createScheduler } from "../src/core/scheduler.js";
 import { parseSrt } from "../src/core/srt.js";
-import { countWords } from "../src/core/types.js";
+import { countWords, PROMPT_MAX_WORDS, PROMPT_MIN_WORDS } from "../src/core/types.js";
 
 describe("mocked 20-scene run", () => {
   it("returns a full accepted set and a measured report", async () => {
@@ -38,8 +38,8 @@ describe("mocked 20-scene run", () => {
     expect(output.results).toHaveLength(20);
     expect(output.results.every((row) => row.status === "accepted" && row.prompt)).toBe(true);
     for (const row of output.results) {
-      expect(countWords(row.prompt)).toBeGreaterThanOrEqual(28);
-      expect(countWords(row.prompt)).toBeLessThanOrEqual(42);
+      expect(countWords(row.prompt)).toBeGreaterThanOrEqual(PROMPT_MIN_WORDS);
+      expect(countWords(row.prompt)).toBeLessThanOrEqual(PROMPT_MAX_WORDS);
       expect(row.prompt).not.toMatch(/Derek|Chloe|#FFFFFF|@You/);
       expect(row.visibleCast).not.toContain("Hải");
     }

@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import type { Scene, SceneResult } from "../../core/types.js";
 import type { DialogueAction } from "../../core/dialogueAi.js";
-import { FLOW_STYLE_FOOTER } from "../../core/flow.js";
+import { FLOW_STYLE_FOOTER, WEBTOON_FOOTER } from "../../core/flow.js";
 import { sceneNumber } from "../../core/flowNames.js";
 
 /** Tên khi lưu ảnh ở bước 2: cảnh 1 → 1.png (đuôi thật), không hậu tố. */
@@ -20,9 +20,9 @@ import {
 } from "./dialogue.js";
 
 export const STYLES = [
+  { id: "webtoon", label: "Webtoon (theo file mẫu)", prefix: "", footer: WEBTOON_FOOTER },
   { id: "flat", label: "2D phẳng (theo ảnh nhân vật)", prefix: "", footer: FLOW_STYLE_FOOTER },
   { id: "cinematic", label: "Điện ảnh", prefix: "", footer: "cinematic still, natural light, 16:9, no rendered text" },
-  { id: "webtoon", label: "Webtoon", prefix: "", footer: "modern 2D webtoon comic style, crisp ink line art, cel-shaded, warm daylight, clean frame, no text, 16:9" },
   { id: "realistic", label: "Chân thực", prefix: "", footer: "realistic live-action still, natural light, 16:9, no rendered text" },
 ] as const;
 

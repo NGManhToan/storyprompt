@@ -14,6 +14,12 @@ export const DEFAULT_CHARACTERS = ["You", "Derek", "Chloe", "Julian", "Arthur"];
 export const FLOW_STYLE_FOOTER =
   "Flat 2D cartoon illustration in the same style as the character reference images: clean bold black outlines, flat solid colors, minimal soft shading, simple uncluttered background. Keep each tagged character's face, hair and outfit exactly as in their reference image. No text, no captions, no watermark.";
 
+/**
+ * Khối phong cách webtoon đúng như file prompt mẫu của người dùng:
+ * "<cảnh>, modern 2D webtoon comic style, crisp ink line art, cel-shaded, warm daylight, clean frame, no text --ar 16:9".
+ */
+export const WEBTOON_FOOTER = "modern 2D webtoon comic style, crisp ink line art, cel-shaded, warm daylight, clean frame, no text";
+
 /** Cụm app AI Studio gắn sau "@You's hand": da trắng phẳng của You (đúng chữ trong modal Prompt Ảnh @You). */
 export const HAND_SKIN = "(pure flat white skin #FFFFFF)";
 const HAND_SKIN_RE = /\(pure flat white skin #FFFFFF\)/gi;
@@ -72,9 +78,14 @@ export function tagCast(prompt: string, cast: string[]): string {
 /** Prompt dán vào Flow: tiền tố + câu cảnh đã gắn @Tên + khối phong cách. */
 export function composeFlowPrompt(prompt: string, cast: string[], prefix: string, footer: string, aspectRatio?: string): string {
   const body = tagCast(prompt, cast);
-  const sentence = body ? body.charAt(0).toUpperCase() + body.slice(1) : body;
-  // --ar là cú pháp Midjourney của app AI Studio; Flow chọn tỷ lệ trong menu nên mặc định không thêm (xem cài đặt).
-  return [prefix.trim(), sentence, footer.trim(), aspectRatio ? `--ar ${aspectRatio}` : ""].filter(Boolean).join(" ");
+  let sentence = body ? body.charAt(0).toUpperCase() + body.slice(1) : body;
+  const tail = footer.trim();
+  // Khối phong cách viết thường (kiểu file mẫu) nối bằng dấu phẩy sau cụm cảnh không có dấu chấm: "…folder, modern 2D webtoon…".
+  if (tail && /^[a-z]/.test(tail) && sentence) {
+    sentence = `${sentence.replace(/[.\s]+$/u, "")},`;
+  }
+  // --ar là cú pháp Midjourney của app AI Studio; Flow chọn tỷ lệ trong menu nên chỉ thêm khi bật trong cài đặt.
+  return [prefix.trim(), sentence, tail, aspectRatio ? `--ar ${aspectRatio}` : ""].filter(Boolean).join(" ");
 }
 
 /** Ảnh tham chiếu cần gắn cho cảnh: đúng các nhân vật trong khung, theo thứ tự roster. */

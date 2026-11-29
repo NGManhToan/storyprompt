@@ -1,5 +1,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { FLOW_STYLE_FOOTER, WEBTOON_FOOTER } from "../core/flow.js";
+
+const LEGACY_WEBTOON = "modern 2D webtoon comic style, crisp ink line art, cel-shaded, warm daylight, clean frame, no text, 16:9";
 
 /** Nhân vật của một dự án: tên = thẻ @Tên trong prompt và tên ảnh tham chiếu Flow. Ghi chú chỉ để người dùng nhớ vai trò, không gửi vào prompt. */
 export type ProjectCharacter = { name: string; note?: string };
@@ -62,8 +65,19 @@ export class ProjectStore {
     this.file = join(dir, "projects.json");
     if (existsSync(this.file)) {
       try {
-        const parsed = JSON.parse(readFileSync(this.file, "utf8")) as { projects?: ProjectRecord[] };
+        const parsed = JSON.parse(readFileSync(this.file, "utf8")) as { projects?: ProjectRecord[]; styleV3?: boolean };
         this.projects = Array.isArray(parsed.projects) ? parsed.projects : [];
+        // 29/11: một lần đổi phong cách mặc định cũ của dự án sang khối webtoon của file prompt mẫu (chọn lại "2D phẳng" sau đó vẫn giữ).
+        if (parsed.styleV3 !== true) {
+          for (const record of this.projects) {
+            if (record.style && (record.style.footer === FLOW_STYLE_FOOTER || record.style.footer === LEGACY_WEBTOON)) record.style = { ...record.style, footer: WEBTOON_FOOTER };
+          }
+          try {
+            this.save();
+          } catch {
+            /* chỉ đọc được: giữ bản đổi trong bộ nhớ */
+          }
+        }
       } catch {
         this.projects = [];
       }
@@ -111,7 +125,7 @@ export class ProjectStore {
 
   private save() {
     const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, JSON.stringify({ projects: this.projects }, null, 2));
+    writeFileSync(tmp, JSON.stringify({ projects: this.projects, styleV3: true }, null, 2));
     renameSync(tmp, this.file);
   }
 

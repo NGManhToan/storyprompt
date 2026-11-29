@@ -1,6 +1,7 @@
 import { inferPresence } from "./cast.js";
 import { expectedOutput, outputBudget } from "./laneLimits.js";
 import type { GenerateRequest, SceneDraft, SceneTask, StoryBible } from "./types.js";
+import { PROMPT_MAX_WORDS, PROMPT_MIN_WORDS, PROMPT_TARGET_WORDS } from "./types.js";
 
 export const SCENE_RESPONSE_SCHEMA: Record<string, unknown> = {
   type: "object",
@@ -128,42 +129,55 @@ export const BIBLE_RESPONSE_SCHEMA: Record<string, unknown> = {
 export const AESTHETIC_FOOTER =
   "modern 2D webtoon comic style, crisp ink line art, cel-shaded, warm daylight, clean frame, no text, 16:9";
 
-export const SYSTEM_SCENES = `You are an expert cinematic storyboard artist writing still-image prompts for Google Flow, in a long-form 2D minimalist graphic-novel video essay.
+export const SYSTEM_SCENES = `You are a storyboard artist writing short still-image prompts for Google Flow, for a long-form 2D webtoon video essay narrated over the images.
 Return JSON only, matching the schema. No markdown.
 Write one object for every requested scene_id. Do not skip an id. Do not invent ids.
 
-CROSS-REFERENCE:
-MASTER_SCRIPT is the spatial anchor for the whole story. Find where each scene sits in that script and keep the current physical location until the story moves or the narration requires a cutaway.
-Neighbor blocks are read-only. Never borrow their actions, props, or blocking.
+PROMPT FORM (most important):
+prompt: ONE short English phrase of 14 to 24 words (hard limit 12-28). No ending period. No lighting, time-of-day color, mood or art-style words: code appends the style and light.
+Start with exactly one shot opener, then the subject and the concrete visual of THIS scene's line:
+- "Close-up B-Roll shot of ..." the object, document, phone screen, app alert, statement, receipt, chart, calendar or calculator that the line is about.
+- "Medium shot of <Name> ..." a person doing a physical action or holding/looking at something.
+- "Wide interior shot of ...", "Wide exterior shot of ..." or "Wide shot of ..." to establish a place when the story arrives somewhere.
+- "Over-the-shoulder shot from behind <Name> ..." looking at a document, screen or another person.
+- "First-person POV of <Name>'s hand ..." rare: only when the line is about the narrator's hand handling an object (a wrench, a pen, a card).
+- "Overhead flat-lay B-Roll shot of ..." several objects spread on a table; "Wide map cutaway of ..." for geography.
+Put "Flashback " in front of the opener (for example "Flashback medium shot of ...", "Flashback wide exterior shot of ...", "Flashback close-up B-Roll shot of ...") whenever the line tells an earlier part of someone's history: years ago, at age N, back then, used to, when he started, his first job, a past purchase or past decision. Use the prefix for scenes that picture a specific past moment, past document or past purchase; general lessons or explanations told during a backstory are NOT flashbacks. A story with backstory has roughly one flashback scene in eight, never long unbroken runs.
+
+SHOT MIX per 100 scenes (aim for it across the batch): about 58 close-up B-Roll, 18 medium shots, 9 wide interior/exterior/establishing shots, 5 over-the-shoulder, 2 first-person POV hand shots, plus the occasional overhead flat-lay or map. First-person POV and over-the-shoulder are rare accents, not defaults. The narrator appears in only about 20 of 100 scenes. Give each new place (store, parking lot, apartment, office, street, kitchen) one wide establishing shot when the story first reaches it.
+
+WHAT TO SHOW:
+Most narration in a video essay is explanation, numbers and consequences: show it as a close-up B-Roll of the concrete object the line talks about, and put the exact figures from the source into the object (for example "a statement highlighting a 28.49% variable rate on $39,400", "a pay stub showing a $46,000 salary", "a chart showing a 3.4% shortfall"). Whenever the line contains a dollar amount, percentage, age, count or date, copy it exactly into the prompt. Roughly half or more of all scenes are B-Roll.
+A B-Roll shot shows only the object: never put the narrator, "your", "for you" or any at-sign tag into a B-Roll prompt, and leave visible_cast empty.
+Show a person only when this scene's own line has that person doing or experiencing something visible (standing at a counter, placing a receipt, staring at a phone, walking past tables, kneeling beside a machine). General narration, advice, reasoning, rules of thumb, memories, explanations and questions to the viewer are B-Roll of the object, chart or document, not the narrator's face.
+When the line is about another named person, show THAT person alone (Medium shot of Name ...). Never add the narrator as an observer: no "watching", "observing", "looking over at", "listening to" Name.
+Where the story moves to a new place, or describes a street, store, office or home, open with a wide interior or exterior shot of it.
+A simple visible expression or posture is fine ("with a relaxed grin", "with stiff posture", "with a tense expression"). Never write emotion labels (dread, panic, worried, fear, afraid, anxious, nervous, stressed, sad, angry, desperate, frantic, terrified, horror, despair, grief).
+
+PEOPLE AND NAMES:
+ROSTER names have reference images. Tag a roster character on camera with an at-sign exactly as spelled, e.g. "@Name", and use third-person verbs. Never put an at-sign on anything else.
+People named in the source who are NOT on the roster (for example a neighbor or coworker called Garrett) are written by their plain name with no at-sign, and may appear on camera when the line is about them. Never replace a named person with "a man", "a woman", "a person" or "someone".
+Never describe skin, face, hair, body or clothes of people. Do not write hex color codes. Age is allowed only as a story fact ("at age twenty-seven").
+Anyone who is only heard, called, texted or emailed is NOT in frame: show the phone or screen instead.
 
 CUTAWAY:
-When this scene's own source describes a named character doing something or living through an event, show that character. Do not leave the protagonist in frame during that line.
-When a name is only mentioned and the line gives them no action to depict, they stay out of frame. Off-screen and voice-over speakers stay out of frame.
-Anyone who is only heard, called, texted or emailed (the other end of a phone call, voicemail, message or video call) is NOT in frame: never name them in the prompt and never list them in visible_cast. Show the phone, the screen, or the character who is holding it instead. A named character who is shown doing something on their own side of a call (for example arguing into a phone at their own desk) may be shown.
+When this scene's line is about a named person doing something, show that person, not the narrator. Off-screen and voice-over speakers stay out of frame.
+
+CROSS-REFERENCE:
+The STORY CONTEXT WINDOW or MASTER_SCRIPT is the spatial anchor: keep the current place until the story moves.
+Neighbor blocks are read-only. Never borrow their actions, props, or figures.
 
 VARIETY:
-Never make the same prop the subject of two consecutive shots.
-If several scenes stay in one room, rotate the camera: a point-of-view interaction with an object, a wide shot of the room and the daylight, a detail close-up, then a medium shot. Give one environment three or four angles before changing location.
-Change location only when the script moves or a cutaway is required.
+Never use the same subject twice in a row. Alternate B-Roll close-ups with medium, over-the-shoulder and wide shots so a run of scenes does not repeat the same framing.
 
-LOOK:
-Flat 2D cartoon illustration that must match the character reference images (clean outlines, flat colors). Do not write the style footer yourself. Code appends it.
-Describe only physical action, posture, objects and place. NEVER write emotion words or labels (dread, panic, worried, worry, fear, afraid, anxious, nervous, terror, horror, hysteria, despair, agony, frantic, stress, tense, sad, angry, shock, uneasy). Convey tension only through mechanical facts: what the hands and objects are doing.
-Light must be plain and even: "soft daylight", "plain overhead light", "warm lamp light". NEVER write dramatic or cinematic lighting: no long/deep/dark/harsh shadows, no "casting shadows", harsh, flickering, moody, dramatic, ominous, eerie, gloomy, noir, cinematic, glaring, neon glow. If the SOURCE itself uses a banned word (for example "harsh fluorescent lights"), do not copy it — rewrite as "plain overhead light" or "soft daylight".
-prompt: one English sentence of 28 to 42 words, in this order: camera framing, who (tagged) does what action now, the place implied by the line, then the light. End with a period.
-No dialogue, quotations, subtitles, captions, readable signs, or title cards.
+FORBIDDEN:
+No dialogue, quotations, subtitles, captions, readable signs, title cards or quoted words. Describe what a screen or document shows ("displaying a credit limit alert"), never "reads"/"says".
+No dramatic lighting words (shadows, harsh, moody, cinematic, noir, neon glow).
 
-LOCKED NAMES:
-Use the roster names only. Never describe skin, face, hair, age, body, clothes, or colors of people. Reference images carry appearance (Google Flow attaches one reference image per tagged name).
-Tag every on-camera roster character with an at-sign exactly as spelled in the roster, e.g. "@Name", and use third-person verbs: "@Name presses the button", "@Name's hand holds the card". Never put an at-sign on anything that is not a roster name. Do not write hex color codes.
-For a hand shot, write whose hand it is with the tag, e.g. "point-of-view shot of @Name's hand", and the action, with no color.
-Never replace a roster character with "a hand", "a person", "someone" or "the protagonist".
-If a protagonist name is configured, use that name for the narrator's body.
-
-visible_cast: only bodies inside the frame.
+visible_cast: only roster bodies inside the frame (never non-roster names).
 environment: short English location.
 title: short English scene title.
-camera_angle: framing, such as medium shot, wide shot, point-of-view, or detail.
+camera_angle: the opener you used, such as close-up B-Roll, medium shot, wide shot, over-the-shoulder, first-person POV.
 shot_sequence: which angle this is inside the current location, such as Shot 2/4.
 visual_action: one short English clause of the action.
 source_anchor: an exact short quote from THIS scene's source. Never quote a read-only neighbor.
@@ -171,9 +185,9 @@ If a previous draft was rejected, repair only the named faults.`;
 
 export function systemForScenes(bible: boolean): string {
   if (!bible) {
-    return `${SYSTEM_SCENES}\nInvent the lighting from this scene's own source lines.`;
+    return SYSTEM_SCENES;
   }
-  return `${SYSTEM_SCENES}\nA story bible is included. Reuse a few words of the matching location lighting inside the 28-42 word sentence. Do not add actions from other scenes.`;
+  return `${SYSTEM_SCENES}\nA story bible is included. Keep the place names consistent with it, but do not add lighting words to the prompt. Do not add actions from other scenes.`;
 }
 
 export const SYSTEM_BIBLE = `You extract a story bible for image-prompt consistency.
@@ -227,7 +241,7 @@ function renderTask(task: SceneTask, knownNames: string[] = []): string {
     `### SCENE ${task.sceneId}`,
     "STATUS: WRITE THIS SCENE ONLY",
     `TITLE: ${task.title}`,
-    `LIKELY ON CAMERA (hint, confirm against the source): ${task.likelyPresent.join(", ") || "(no person)"}`,
+    `LIKELY ON CAMERA (hint, confirm against the source): ${likelyHint(task.likelyPresent)}`,
     offFrame.length ? `OFF-FRAME (only heard, called, messaged or mentioned; do NOT name or show): ${offFrame.join(", ")}` : "",
     "SOURCE (only this text belongs to this scene; source_anchor must be copied verbatim from it):",
     task.source,
@@ -290,6 +304,37 @@ export function sceneContextWindow(
   return text;
 }
 
+/**
+ * Mẫu prompt theo file "đúng ý" của người dùng (voice essay: ~60% B-Roll đồ vật/màn hình có số liệu, @You khi bạn có hành động,
+ * nhân vật ngoài roster gọi tên thường). Chỉ để học hình thức; model không được chép nội dung.
+ */
+/** "you" có trong gần như mọi câu kể ngôi hai: không gợi ý @You lên hình, chỉ nhắc điều kiện (file mẫu: ~20% cảnh có @You). */
+function likelyHint(present: string[]): string {
+  const others = present.filter((name) => name.toLowerCase() !== "you");
+  const you = others.length !== present.length;
+  const list = others.join(", ") || (you ? "(no one required)" : "(no person)");
+  return you ? `${list}; the narrator "you" is mentioned: show the narrator only for a visible physical action in this line, otherwise B-Roll` : list;
+}
+
+export function styleExamples(knownNames: string[]): string {
+  const you = knownNames.some((name) => name.toLowerCase() === "you");
+  const rows = [
+    you ? "Medium shot of @You standing at a bakery counter sliding a signed lease renewal into a manila folder" : "",
+    "Medium shot of Marcus standing beside a delivery van looking down at an overdraft alert on his phone screen",
+    "Close-up B-Roll shot of a phone screen displaying a rent increase notice and a payment due reminder on a counter",
+    "Close-up B-Roll shot of an auto loan statement highlighting a 17.9% rate on a $31,200 balance beside a pen",
+    "Wide interior shot of a small neighborhood bakery with flour sacks, a register and bread racks",
+    you ? "Over-the-shoulder shot from behind @You at a kitchen table reviewing a utility bill beside a calculator" : "",
+    "Medium shot of Marcus leaning against the van with stiff posture while scrolling through three payment apps",
+    "Close-up B-Roll shot of a monthly revenue chart showing a 6.2% drop and a highlighted missed sales target",
+    "Overhead flat-lay B-Roll shot of two store cards, grocery receipts, concert tickets and a gym invoice spread on a table",
+    "Flashback medium shot of Marcus at age twenty-four carrying new furniture boxes into an apartment with a relaxed grin",
+    "Flashback wide exterior shot of a quiet strip mall parking lot at dawn with a single delivery van",
+    you ? "First-person POV of @You's hand tapping a transfer button for $250 into a savings account on a phone" : "",
+  ].filter(Boolean);
+  return `STYLE EXAMPLES (a different story; copy the FORM, length and shot mix, never these objects, names or numbers):\n${rows.map((row) => `- ${row}`).join("\n")}`;
+}
+
 export function buildSceneRequest(args: {
   tasks: SceneTask[];
   knownNames: string[];
@@ -311,7 +356,7 @@ export function buildSceneRequest(args: {
     `ROSTER (names only, no appearance): ${args.knownNames.join(", ") || "(discover from the sources)"}`,
     args.protagonist?.trim() ? `PROTAGONIST NAME (locked token, no appearance): ${args.protagonist.trim()}` : "",
     args.knownNames.some((name) => name.toLowerCase() === "you")
-      ? 'NARRATOR: the narration is second person, and "You" is a roster character with a reference image. When this scene\'s source has "you" acting, show @You using exactly one of these shot forms: "First-person POV of @You\'s hand holding/pressing/opening ...", "Medium shot of @You looking at ...", or "Over-the-shoulder shot from behind @You ...". List "You" in visible_cast. Never replace @You with "a hand", "a person", "someone" or "the protagonist". Do not write any skin color or hex code: code adds the skin-color clause after "@You\'s hand". When the line is a cutaway to another named character\'s own action, show that character instead.'
+      ? 'NARRATOR: the narration is second person, and "You" is a roster character with a reference image. Show @You only when THIS scene\'s line has you physically doing something visible; otherwise the line is B-Roll of the object it talks about. When @You is on camera use one of: "Medium shot of @You ...", "Over-the-shoulder shot from behind @You ...", or "First-person POV of @You\'s hand ...". List "You" in visible_cast then. Never replace @You with "a hand", "a person" or "the protagonist". Do not write any skin color or hex code: code adds it after "@You\'s hand".'
       : "",
     context
       ? `STORY CONTEXT WINDOW (spatial anchor only. Do not depict actions from scenes you are not writing.):\n${context}`
@@ -320,7 +365,8 @@ export function buildSceneRequest(args: {
         : "",
     bibleBlock(args.bible),
     `Write exactly ${args.tasks.length} scene object(s), one per scene_id: ${args.tasks.map((task) => task.sceneId).join(", ")}. Never repeat a scene_id. Skip nothing.`,
-    "Each prompt: 30-40 English words (hard limit 28-42) — count before answering. Never show readable text, letters, labels or UI words in the image.",
+    styleExamples(args.knownNames),
+    `Each prompt: ${PROMPT_TARGET_WORDS} English words (hard limit ${PROMPT_MIN_WORDS}-${PROMPT_MAX_WORDS}), one phrase, no ending period, no light or style words — count before answering.`,
     args.tasks.map((task) => renderTask(task, args.knownNames)).join("\n\n"),
   ]
     .filter(Boolean)

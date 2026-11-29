@@ -30,7 +30,7 @@ function draft(partial: Partial<SceneDraft> & Pick<SceneDraft, "prompt" | "visib
 }
 
 const GOOD =
-  "Lan lowers the iron teapot onto the scarred wooden table as rain threads the dark kitchen glass, medium shot at eye level with shallow focus and a practical lamp.";
+  "Medium shot of Lan lowering the iron teapot onto the scarred wooden table as rain threads the dark kitchen glass";
 
 describe("cast", () => {
   it("reads names from the script instead of a hard-coded roster", () => {
@@ -73,7 +73,7 @@ describe("validateDraft", () => {
     expect(result.ok).toBe(true);
   });
 
-  it("rejects word counts outside 28–42", () => {
+  it("rejects word counts outside 12–28", () => {
     const short = validateDraft(draft({ prompt: "Lan stands in the kitchen.", visible_cast: ["Lan"] }), base, names, [], new Map());
     expect(short.rejections.map((item) => item.code)).toContain("wordCount");
     const words = GOOD.split(/\s+/);
@@ -83,7 +83,7 @@ describe("validateDraft", () => {
   });
 
   it("rejects a truncated ending", () => {
-    const prompt = GOOD.replace(/\.$/, " and");
+    const prompt = `${GOOD} and`;
     const result = validateDraft(draft({ prompt, visible_cast: ["Lan"] }), base, names, [], new Map());
     expect(result.rejections.map((item) => item.code)).toContain("incompleteEnding");
   });
@@ -121,7 +121,7 @@ describe("validateDraft", () => {
     expect(tagged.rejections.map((item) => item.code)).toContain("appearanceOverride");
     const unnamed = validateDraft(
       draft({
-        prompt: GOOD.replace("Lan lowers", "A woman lowers"),
+        prompt: GOOD.replace("Lan lowering", "a woman lowering"),
         visible_cast: ["Lan"],
       }),
       base,
@@ -209,7 +209,7 @@ describe("validateDraft", () => {
     const source =
       "You reach out your left hand and press your index finger firmly against the power button of the 15-inch ThinkPad chassis, holding the contact point continuously.";
     const prompt =
-      "A close-up view showing your hand as the index finger presses firmly against the power button of the corporate laptop, with warm daylight filtering across the clean wooden desk surface to illuminate the scene.";
+      "A close-up view showing your hand as the index finger presses firmly against the power button of the corporate laptop on the desk";
     const pov = task(source, "154");
     const withYou = validateDraft(
       draft({ prompt, visible_cast: ["your hand"], source_anchor: "You reach out your left hand and press your index finger firmly against the power button" }),

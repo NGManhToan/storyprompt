@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeVisibleCast } from "../src/core/cast.js";
 import { toFlowSheet } from "../src/core/export.js";
-import { composeFlowPrompt, DEFAULT_CHARACTERS, FLOW_STYLE_FOOTER, referencesFor, softenBannedLight, tagCast } from "../src/core/flow.js";
+import { composeFlowPrompt, DEFAULT_CHARACTERS, FLOW_STYLE_FOOTER, referencesFor, WEBTOON_FOOTER, softenBannedLight, tagCast } from "../src/core/flow.js";
 import { buildSceneRequest } from "../src/core/prompts.js";
 import type { Scene, SceneDraft, SceneResult, SceneTask } from "../src/core/types.js";
 import { emptyResult } from "../src/core/types.js";
@@ -119,7 +119,7 @@ describe("AI Studio conventions", () => {
       [],
       new Map(),
     ).rejections;
-  const BASE = "of @You's hand picking up the vibrating phone from the wooden desk beside the laptop, the screen showing a caller name, in soft daylight from the window.";
+  const BASE = "of @You's hand picking up the vibrating phone from the wooden desk beside the laptop, the screen showing a caller name";
 
   it("keeps people who are only heard by phone/message out of frame", () => {
     const presence = inferPresence(task.source, ROSTER);
@@ -169,14 +169,29 @@ describe("AI Studio conventions", () => {
   it("puts the three AI Studio shot templates in the instruction only when You is on the roster", () => {
     const withYou = buildSceneRequest({ tasks: [task], knownNames: ROSTER, maxOutputTokens: 4096, temperature: 0.7 });
     expect(withYou.promptText).toContain("First-person POV of @You's hand");
-    expect(withYou.promptText).toContain("Medium shot of @You looking at");
+    expect(withYou.promptText).toContain("Medium shot of @You");
     expect(withYou.promptText).toContain("Over-the-shoulder shot from behind @You");
     expect(withYou.promptText).not.toContain("#FFFFFF");
+    expect(withYou.promptText).toContain("Close-up B-Roll shot of");
+    expect(withYou.promptText).toContain("no ending period");
+    const noYou = buildSceneRequest({ tasks: [task], knownNames: ["Derek"], maxOutputTokens: 4096, temperature: 0.7 });
+    expect(noYou.promptText).toContain("STYLE EXAMPLES");
+    expect(noYou.promptText).not.toContain("@You");
   });
 
   it("adds --ar only when asked", () => {
     expect(composeFlowPrompt("wide shot of the kitchen.", [], "", "", undefined)).toBe("Wide shot of the kitchen.");
     expect(composeFlowPrompt("wide shot of the kitchen.", [], "", "", "16:9")).toBe("Wide shot of the kitchen. --ar 16:9");
+  });
+
+  it("joins a lowercase style block with a comma like the user's reference file", () => {
+    expect(composeFlowPrompt("Close-up B-Roll shot of a statement showing 28.49% on $39,400.", [], "", WEBTOON_FOOTER, "16:9")).toBe(
+      "Close-up B-Roll shot of a statement showing 28.49% on $39,400, modern 2D webtoon comic style, crisp ink line art, cel-shaded, warm daylight, clean frame, no text --ar 16:9",
+    );
+    expect(composeFlowPrompt("First-person POV of @You's hand sliding a receipt into a folder", ["You"], "", WEBTOON_FOOTER, "16:9")).toBe(
+      "First-person POV of @You's hand (pure flat white skin #FFFFFF) sliding a receipt into a folder, modern 2D webtoon comic style, crisp ink line art, cel-shaded, warm daylight, clean frame, no text --ar 16:9",
+    );
+    expect(composeFlowPrompt("Wide shot of the kitchen", [], "", "Flat 2D style.", undefined)).toBe("Wide shot of the kitchen Flat 2D style.");
   });
 
   it("tags leftover your/you even when @You is already present", () => {
@@ -187,7 +202,7 @@ describe("AI Studio conventions", () => {
   });
 
   it("rewrites banned lighting words copied from the source", () => {
-    const raw = "Medium shot of @You sitting at a metal desk under harsh overhead fluorescent lights, observing the stacks of paperwork and the ledger book inside the dusty, beige logistics office during the morning hours.";
+    const raw = "Medium shot of @You sitting at a metal desk under harsh overhead fluorescent lights beside stacks of paperwork and a ledger book";
     const soft = softenBannedLight(raw);
     expect(soft).toContain("plain overhead fluorescent lights");
     expect(soft).not.toMatch(/\bharsh\b/i);

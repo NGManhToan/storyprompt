@@ -131,11 +131,12 @@ describe("schema theo lô", () => {
 
 describe("validator: bớt loại nhầm", () => {
   it("chỉ thêm dấu chấm khi câu không cụt", () => {
-    expect(repairEnding("Lan sets the cup down by the window")).toEqual({ prompt: "Lan sets the cup down by the window.", fixed: true });
+    expect(repairEnding("Lan sets the cup down by the window.")).toEqual({ prompt: "Lan sets the cup down by the window", fixed: true });
+    expect(repairEnding("Close-up B-Roll shot of a statement")).toEqual({ prompt: "Close-up B-Roll shot of a statement", fixed: false });
     expect(repairEnding("Lan sets the cup down and").fixed).toBe(false);
     expect(repairEnding("Lan sets the cup down,").fixed).toBe(false);
     expect(repairEnding("Lan waits...").fixed).toBe(false);
-    expect(repairEnding("Done.").fixed).toBe(false);
+    expect(repairEnding("Done!").fixed).toBe(false);
   });
 
   it("cứu các hàng hoàn chỉnh trong JSON bị cắt", () => {
@@ -158,9 +159,9 @@ describe("validator: bớt loại nhầm", () => {
       async generate(req): Promise<GenerateResponse> {
         calls += 1;
         const rows = req.tasks.map((task) => draftFromTask(task, names));
-        // Hàng 1 lặp lại (bản sau hỏng), hàng 2 thiếu dấu chấm, finish_reason = stop.
+        // Hàng 1 lặp lại (bản sau hỏng), hàng 2 thừa dấu chấm (cụm mẫu không có dấu chấm), finish_reason = stop.
         const broken = { ...rows[0], prompt: "xin chào" };
-        const noDot = rows[1] ? { ...rows[1], prompt: rows[1].prompt.replace(/\.$/, "") } : undefined;
+        const noDot = rows[1] ? { ...rows[1], prompt: `${rows[1].prompt}.` } : undefined;
         const out = [rows[0], broken, ...(noDot ? [noDot] : [])];
         return { text: JSON.stringify({ scenes: out }), finishReason: "stop", model: "dup", lane: "mock", usage: { promptTokens: 10, outputTokens: 10, totalTokens: 20 } };
       },
